@@ -299,10 +299,12 @@ describe("SettingsPage", () => {
       'section[id^="app-config-"]',
     );
     expect(appSections[0]).toHaveAttribute("id", "app-config-claude");
-    expect(appSections[appSections.length - 1]).toHaveAttribute(
-      "id",
-      "app-config-copilot",
-    );
+    expect(
+      container.querySelector("section#app-config-copilot"),
+    ).not.toBeInTheDocument();
+    expect(
+      container.querySelector("section#app-config-zcode"),
+    ).toBeInTheDocument();
 
     expect(screen.getByText("codex-auth-settings")).toBeInTheDocument();
     // 没改过目录：没有保存按钮

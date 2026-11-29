@@ -4,8 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { useCopilotVscodeSyncNotifications } from "@/hooks/useCopilotVscodeSyncStatus";
 import { copilotVscodeApi } from "@/lib/api/copilotVscode";
+import { isTauriRuntime } from "@/lib/platform";
 import { toast } from "@/lib/toast";
 
+vi.mock("@/lib/platform", () => ({ isTauriRuntime: vi.fn() }));
 vi.mock("@/lib/api/copilotVscode", () => ({
   copilotVscodeStatusKey: ["copilot-vscode-sync-status"],
   copilotVscodeApi: { status: vi.fn(), sync: vi.fn() },
@@ -17,6 +19,7 @@ vi.mock("@/lib/toast", () => ({
 describe("Copilot CLI save notifications", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(isTauriRuntime).mockReturnValue(true);
     vi.mocked(copilotVscodeApi.sync).mockReset().mockResolvedValue(undefined);
     vi.mocked(copilotVscodeApi.status)
       .mockReset()
@@ -43,6 +46,15 @@ describe("Copilot CLI save notifications", () => {
 
   it("leaves disabled integration idle", async () => {
     const { client } = mount(false);
+    act(() => client.setQueryData(["providers", "copilot"], {}));
+    await act(async () => {});
+    expect(copilotVscodeApi.status).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
+  });
+
+  it("leaves the desktop integration idle in Web mode", async () => {
+    vi.mocked(isTauriRuntime).mockReturnValue(false);
+    const { client } = mount(true);
     act(() => client.setQueryData(["providers", "copilot"], {}));
     await act(async () => {});
     expect(copilotVscodeApi.status).not.toHaveBeenCalled();
