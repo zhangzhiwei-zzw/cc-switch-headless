@@ -190,5 +190,29 @@
     "deleteSessions": false,
     "usage": "会话日志",
     "notes": "管理服务器 WorkBuddy 模型配置、MCP、Skills 和提示词，支持会话阅读；官方账号收录、切换、额度与应用启动仅在桌面版提供。"
+  },
+  "codebuddy": {
+    "name": "CodeBuddy",
+    "providers": "自定义供应商；累加管理",
+    "routing": false,
+    "mcp": true,
+    "skills": true,
+    "prompts": true,
+    "sessions": true,
+    "deleteSessions": false,
+    "usage": "导入 CLI 会话用量",
+    "notes": "官方账号切换与额度查询仅桌面支持。"
+  },
+  "zcode": {
+    "name": "ZCode",
+    "providers": "累加管理；支持从现有配置导入",
+    "routing": false,
+    "mcp": true,
+    "skills": true,
+    "prompts": true,
+    "sessions": true,
+    "deleteSessions": false,
+    "usage": "导入 CLI 会话用量",
+    "notes": "在 ZCode 中删除会话，以保持历史与用量一致。"
   }
 }

@@ -6,8 +6,12 @@
 //! - 前端事件发射（经 `event_sink`，两种构建一致）
 
 use crate::error::AppError;
+#[cfg(test)]
+use crate::store::AppState;
 use std::collections::HashSet;
 use std::sync::Arc;
+#[cfg(test)]
+use tokio::sync::mpsc;
 use tokio::sync::RwLock;
 
 /// 故障转移切换管理器
@@ -15,15 +19,33 @@ use tokio::sync::RwLock;
 /// 负责处理故障转移成功后的供应商切换，确保 UI 能够直观反映当前使用的供应商。
 #[derive(Clone, Default)]
 pub struct FailoverSwitchManager {
-    /// 正在处理中的切换（key = "app_type:provider_id"）
+    /// 正在处理中的切换（同一应用、供应商和请求路由版本）
     pending_switches: Arc<RwLock<HashSet<String>>>,
+    #[cfg(test)]
+    test_switch: Option<TestSwitch>,
+}
+
+#[cfg(test)]
+#[derive(Clone)]
+struct TestSwitch {
+    state: AppState,
+    completed: mpsc::UnboundedSender<Result<bool, String>>,
 }
 
 impl FailoverSwitchManager {
     pub fn new() -> Self {
-        Self {
-            pending_switches: Arc::new(RwLock::new(HashSet::new())),
-        }
+        Self::default()
+    }
+
+    /// Supply the application state without a desktop runtime and observe the real writeback.
+    #[cfg(test)]
+    pub(crate) fn for_test(
+        state: AppState,
+    ) -> (Self, mpsc::UnboundedReceiver<Result<bool, String>>) {
+        let (completed, receiver) = mpsc::unbounded_channel();
+        let mut manager = Self::new();
+        manager.test_switch = Some(TestSwitch { state, completed });
+        (manager, receiver)
     }
 
     /// 尝试执行故障转移切换
@@ -39,8 +61,9 @@ impl FailoverSwitchManager {
         app_type: &str,
         provider_id: &str,
         provider_name: &str,
+        route_revision: u64,
     ) -> Result<bool, AppError> {
-        let switch_key = format!("{app_type}:{provider_id}");
+        let switch_key = format!("{app_type}:{provider_id}:{route_revision}");
 
         // 去重检查：如果相同切换已在进行中，跳过
         {
@@ -53,7 +76,9 @@ impl FailoverSwitchManager {
         }
 
         // 执行切换（确保最后清理 pending 标记）
-        let result = self.do_switch(app_type, provider_id, provider_name).await;
+        let result = self
+            .do_switch(app_type, provider_id, provider_name, route_revision)
+            .await;
 
         // 清理 pending 标记
         {
@@ -69,6 +94,7 @@ impl FailoverSwitchManager {
         app_type: &str,
         provider_id: &str,
         provider_name: &str,
+        route_revision: u64,
     ) -> Result<bool, AppError> {
         // 只有处于代理模式的应用才允许执行故障转移切换
         let Ok(app_enum) = app_type.parse::<crate::app_config::AppType>() else {
@@ -80,7 +106,11 @@ impl FailoverSwitchManager {
         }
 
         // AppState 由启动流程注册（桌面版 setup / 服务端 bootstrap）。
-        let Some(app_state) = crate::store::current() else {
+        let app_state = crate::store::current();
+        let state = app_state.as_deref();
+        #[cfg(test)]
+        let state = self.test_switch.as_ref().map(|test| &test.state).or(state);
+        let Some(state) = state else {
             log::warn!("[Failover] AppState 尚未注册，跳过切换");
             return Ok(false);
         };
@@ -88,10 +118,18 @@ impl FailoverSwitchManager {
         log::info!("[FO-001] 切换: {app_type} → {provider_name}");
 
         // 只换代理的路由，不写客户端文件。
-        let switched =
-            crate::mode::controller::record_failover_route(&app_state, &app_enum, provider_id)
-                .await
-                .map_err(AppError::Message)?;
+        let result = crate::mode::controller::record_failover_route(
+            state,
+            &app_enum,
+            provider_id,
+            route_revision,
+        )
+        .await;
+        #[cfg(test)]
+        if let Some(test) = &self.test_switch {
+            let _ = test.completed.send(result.clone());
+        }
+        let switched = result.map_err(AppError::Message)?;
 
         if !switched {
             return Ok(false);

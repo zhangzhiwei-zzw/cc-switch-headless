@@ -9,14 +9,13 @@ impl RequestForwarder {
         &self,
         provider: &Provider,
     ) -> Result<String, ProxyError> {
-        let Some(copilot_manager) = crate::proxy::oauth_registry::copilot() else {
+        let Some(auth) = self.copilot_auth() else {
             log::error!("[Copilot] 认证管理器未初始化");
             return Err(ProxyError::AuthError(
                 "GitHub Copilot 认证不可用（未初始化）".to_string(),
             ));
         };
-        let copilot_auth: tokio::sync::RwLockReadGuard<'_, CopilotAuthManager> =
-            copilot_manager.read().await;
+        let copilot_auth = auth.read().await;
 
         // 从 provider.meta 获取关联的 GitHub 账号 ID（多账号支持）
         let account_id = provider

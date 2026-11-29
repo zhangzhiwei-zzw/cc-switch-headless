@@ -198,6 +198,14 @@ fn dispatch_table() -> &'static HashMap<&'static str, Handler> {
         table.insert("update_tray_menu", update_tray_menu as Handler);
 
         // ---- 供应商 ----
+        table.insert(
+            "get_zcode_live_provider_ids",
+            get_zcode_live_provider_ids as Handler,
+        );
+        table.insert(
+            "import_zcode_providers_from_live",
+            import_zcode_providers_from_live as Handler,
+        );
         table.insert("get_providers", get_providers as Handler);
         table.insert(
             "get_unreadable_providers",
@@ -414,6 +422,10 @@ fn dispatch_table() -> &'static HashMap<&'static str, Handler> {
         table.insert("list_sessions", list_sessions as Handler);
         table.insert("sync_session_index", sync_session_index as Handler);
         table.insert("search_session_content", search_session_content as Handler);
+        table.insert(
+            "cancel_session_content_search",
+            cancel_session_content_search as Handler,
+        );
         table.insert("clear_session_index", clear_session_index as Handler);
         table.insert("get_session_messages", get_session_messages as Handler);
         table.insert(
@@ -702,6 +714,8 @@ fn get_config_dir(_context: Arc<Context>, args: Value) -> HandlerFuture {
             AppType::Dsh => crate::dsh_config::data_dir(),
             AppType::Copilot => crate::copilot_config::copilot_dir(),
             AppType::WorkBuddy => crate::workbuddy_config::data_dir(),
+            AppType::Codebuddy => crate::codebuddy_config::data_dir(),
+            AppType::ZCode => crate::zcode_config::get_zcode_dir(),
         };
         Ok(Value::String(dir.to_string_lossy().to_string()))
     })
@@ -1012,6 +1026,21 @@ fn get_opencode_live_provider_ids(_context: Arc<Context>, _args: Value) -> Handl
     deferred(|| {
         crate::opencode_config::get_providers()
             .map(|providers| providers.keys().cloned().collect::<Vec<String>>())
+            .map_err(|error| error.to_string())
+    })
+}
+
+fn import_zcode_providers_from_live(context: Arc<Context>, _args: Value) -> HandlerFuture {
+    import_additive_providers(
+        context,
+        crate::services::provider::import_zcode_providers_from_live,
+    )
+}
+
+fn get_zcode_live_provider_ids(_context: Arc<Context>, _args: Value) -> HandlerFuture {
+    deferred(|| {
+        crate::zcode_config::get_providers()
+            .map(|providers| providers.keys().cloned().collect::<Vec<_>>())
             .map_err(|error| error.to_string())
     })
 }
@@ -1768,23 +1797,53 @@ fn sync_session_index(_context: Arc<Context>, _args: Value) -> HandlerFuture {
     })
 }
 
-fn search_session_content(_context: Arc<Context>, args: Value) -> HandlerFuture {
+fn search_request_id(id: &str) -> Result<uuid::Uuid, String> {
+    uuid::Uuid::parse_str(id).map_err(|_| "Invalid session search request ID".to_string())
+}
+
+fn cancel_session_content_search(_context: Arc<Context>, args: Value) -> HandlerFuture {
     deferred(move || {
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Args {
+            request_id: String,
+        }
+        let Args { request_id } = parse(args)?;
+        let id = search_request_id(&request_id)?;
+        crate::session_manager::search::cancel_search(&id.to_string());
+        Ok(())
+    })
+}
+
+fn search_session_content(_context: Arc<Context>, args: Value) -> HandlerFuture {
+    Box::pin(async move {
         #[derive(serde::Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Args {
             query: String,
             provider_ids: Option<Vec<String>>,
             limit: Option<usize>,
+            request_id: Option<String>,
         }
         let args: Args = parse(args)?;
-        serializable(crate::session_manager::search::search(
-            &args.query,
-            args.provider_ids,
-            args.limit
-                .unwrap_or(crate::session_manager::search::DEFAULT_LIMIT)
-                .min(crate::session_manager::search::DEFAULT_LIMIT),
-        )?)
+        let id = args
+            .request_id
+            .as_deref()
+            .map(search_request_id)
+            .transpose()?
+            .unwrap_or_else(uuid::Uuid::new_v4);
+        let request = crate::session_manager::search::begin_search(id.to_string());
+        blocking(move || {
+            serializable(crate::session_manager::search::search(
+                &args.query,
+                args.provider_ids,
+                args.limit
+                    .unwrap_or(crate::session_manager::search::DEFAULT_LIMIT)
+                    .min(crate::session_manager::search::DEFAULT_LIMIT),
+                request,
+            )?)
+        })
+        .await
     })
 }
 

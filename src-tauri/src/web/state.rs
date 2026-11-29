@@ -135,14 +135,11 @@ pub fn bootstrap() -> Option<Arc<AppState>> {
     {
         let app_config_dir = crate::config::get_app_config_dir();
         let copilot = Arc::new(tokio::sync::RwLock::new(
-            crate::proxy::providers::copilot_auth::CopilotAuthManager::new(app_config_dir.clone()),
+            crate::proxy::providers::copilot_auth::CopilotAuthManager::new(app_config_dir),
         ));
         crate::proxy::oauth_registry::set_copilot(copilot);
 
-        let xai = Arc::new(tokio::sync::RwLock::new(
-            crate::proxy::providers::xai_oauth_auth::XaiOAuthManager::new(app_config_dir),
-        ));
-        crate::proxy::oauth_registry::set_xai(xai);
+        crate::proxy::oauth_registry::set_xai(state.xai_oauth_manager.clone());
 
         crate::proxy::oauth_registry::set_codex(state.codex_oauth_manager.clone());
     }
@@ -326,13 +323,13 @@ fn import_live_configs_and_seed(state: &AppState) {
         }
     }
 
-    // 累加模式应用（OpenCode / OpenClaw / Hermes / Pi）不走上面这条通用路径——
+    // 累加模式应用（OpenCode / OpenClaw / Hermes / Pi / Oh My Pi / ZCode）不走上面这条通用路径——
     // 对它们 `import_default_config` 直接返回 false——而是各自从 live 文件同步。
-    // 与桌面版启动流程（`lib.rs` 里那四个 match）一致：这些函数按 id 幂等，新 id
+    // 与桌面版启动流程（`lib.rs`）一致：这些函数按 id 幂等，新 id
     // 导入、已有 id 更新，所以每次启动跑都安全，外部改过的 live 文件重启后会同步
     // 进数据库。少了这一段，浏览器里就看不到用户在 opencode.json / Pi 配置里
     // 已经写好的供应商。
-    let additive_imports: [(&str, AdditiveLiveImport); 5] = [
+    let additive_imports: [(&str, AdditiveLiveImport); 6] = [
         (
             "OpenCode",
             crate::services::provider::import_opencode_providers_from_live,
@@ -352,6 +349,10 @@ fn import_live_configs_and_seed(state: &AppState) {
         (
             "Oh My Pi",
             crate::services::provider::import_omp_providers_from_live,
+        ),
+        (
+            "ZCode",
+            crate::services::provider::import_zcode_providers_from_live,
         ),
     ];
     for (name, import) in additive_imports {

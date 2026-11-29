@@ -5,10 +5,13 @@
 > 用**同一个前端源码**起一个本地 HTTP 服务，浏览器打开后界面与桌面版一致。
 >
 > 上游项目：[farion1231/cc-switch](https://github.com/farion1231/cc-switch)（MIT）。
-> 当前对标基线 **v4.0.38**（已合并至上游 `18a72b84b`，标签后 17 个提交），见
-> [`upstream-v4.0.38.lock`](upstream-v4.0.38.lock)。
+> 当前对标基线 **v4.0.44**（已合并至上游 `dc5145dab`，标签后 30 个提交），见
+> [`upstream-v4.0.44.lock`](upstream-v4.0.44.lock)。
 
-本次同步新增 Copilot CLI 与 WorkBuddy，共支持 16 个应用。Copilot CLI 可管理服务器
+Web 共支持 18 个应用。ZCode 支持导入服务器现有供应商，CodeBuddy 支持自定义供应商；
+两者均可在 Web 浏览会话。CodeBuddy 官方账号和 VS Code Copilot 联动仅在桌面版提供。
+
+Copilot CLI 可管理服务器
 `~/.copilot/providers.json` 的 BYOK 卡和官方模型配置；官方登录由服务器 CLI 管理。
 WorkBuddy 可管理自定义模型及模型 ID 归属，官方账号收录、切换和额度仅在桌面版提供。
 两者支持 MCP、Skills、提示词、会话阅读与用量导入，会话删除交给各自原生应用。
@@ -39,7 +42,7 @@ WorkBuddy 可管理自定义模型及模型 ID 归属，官方账号收录、切
 业务层（数据库、供应商切换、配置写入、会话扫描……）两种构建共用；命令层
 （`src-tauri/src/commands/`、`tray_panel.rs` 等）只在桌面版编译，服务端在
 `src-tauri/src/web/routes.rs` 里用同一套 `services/` 接口重新实现了一部分命令
-（当前 150+ 个命令名，`GET /api/commands` 可实时核对）。
+（当前 189 个命令名，`GET /api/commands` 可实时核对）。
 
 ## 安装
 

@@ -15,6 +15,8 @@ import {
   sanitizeDir,
 } from "@/config/directoryApps";
 import { CodexAuthSettings } from "@/components/settings/CodexAuthSettings";
+import { isTauriRuntime } from "@/lib/platform";
+import { CopilotVscodeSettings } from "@/components/settings/CopilotVscodeSettings";
 import { APP_DISPLAY_NAME, AppGlyph } from "@/components/shell/AppGlyph";
 import {
   SettingsBlock,
@@ -150,6 +152,13 @@ export function AppConfigSection({
           </SettingsCard>
         </SettingsBlock>
       ))}
+      {isTauriRuntime() && (
+        <CopilotVscodeSettings
+          settings={settings}
+          isSaving={isSaving}
+          onAutoSave={onAutoSave}
+        />
+      )}
     </>
   );
 }

@@ -44,6 +44,7 @@
         "get_session_block_content",
         "sync_session_index",
         "search_session_content",
+        "cancel_session_content_search",
         "clear_session_index"
       ]
     },
@@ -343,6 +344,17 @@
     "workbuddy": {
       "feature": "pageProviders",
       "commands": ["workbuddy_model_owners"]
+    },
+    "codebuddy": {
+      "feature": "pageProviders",
+      "commands": []
+    },
+    "zcode": {
+      "feature": "pageProviders",
+      "commands": [
+        "get_zcode_live_provider_ids",
+        "import_zcode_providers_from_live"
+      ]
     }
   },
   "browserCommands": [
@@ -355,6 +367,16 @@
     "stream_session_messages"
   ],
   "unsupported": {
+    "agy_account_open_login_terminal": "打开 agy 登录终端需要桌面运行时。",
+    "agy_account_last_quota": "Antigravity 托管账号额度依赖桌面授权中心。",
+    "codebuddy_account_live": "CodeBuddy 官方账号管理仅桌面支持。",
+    "codebuddy_account_import_current": "CodeBuddy 官方账号管理仅桌面支持。",
+    "codebuddy_account_open_login_terminal": "打开 CodeBuddy 登录终端需要桌面运行时。",
+    "codebuddy_account_quota": "CodeBuddy 官方账号额度仅桌面支持。",
+    "codebuddy_account_switch_provider": "CodeBuddy 官方账号切换仅桌面支持。",
+    "get_copilot_vscode_targets": "VS Code Copilot 联动仅桌面支持。",
+    "sync_copilot_vscode": "VS Code Copilot 联动仅桌面支持。",
+    "get_copilot_vscode_sync_status": "VS Code Copilot 联动仅桌面支持。",
     "agy_account_is_running": "检测服务端本地 agy 进程仅用于桌面账号切换提醒；Web 不提供托管账号中心。",
     "agy_account_quota": "Antigravity 托管账号额度依赖桌面授权中心；Web 尚未接入托管登录。",
     "ack_pending_deeplink": "ccswitch:// 深链接仅由桌面客户端接收。",

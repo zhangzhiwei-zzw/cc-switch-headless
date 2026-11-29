@@ -128,6 +128,10 @@ pub async fn set_auto_failover_enabled(
         "[Failover] Setting auto_failover_enabled: app_type='{app_type}', enabled={enabled}"
     );
 
+    let _guard = crate::mode::controller::lock_settled(state, &app_enum)
+        .await
+        .map_err(|e| e.to_string())?;
+
     let mut config = state
         .db
         .get_proxy_config_for_app(&app_enum)
@@ -193,10 +197,13 @@ pub async fn set_auto_failover_enabled(
     };
 
     if enabled {
-        // Stack 模式不做故障转移，切换会在锁内被拒绝（见 `switch_route_for_failover`）。
-        if let Err(error) =
-            crate::mode::controller::switch_route_for_failover(state, &app_enum, &p1_provider_id)
-                .await
+        // Stack 模式不做故障转移，切换会在锁内被拒绝（见 `switch_route_for_failover_locked`）。
+        if let Err(error) = crate::mode::controller::switch_route_for_failover_locked(
+            state,
+            &app_enum,
+            &p1_provider_id,
+        )
+        .await
         {
             if let Some(provider_id) = auto_added_provider_id {
                 let _ = state
