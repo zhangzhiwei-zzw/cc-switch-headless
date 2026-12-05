@@ -1985,17 +1985,25 @@ exit 2
         }
 
         async fn wait_pid(pid_file: &Path) -> i32 {
-            for _ in 0..40 {
-                if pid_file.exists() {
-                    break;
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+            loop {
+                // The shell creates the file before writing the complete PID line.
+                if let Ok(contents) = std::fs::read_to_string(pid_file) {
+                    if let Some(pid) = contents
+                        .strip_suffix('\n')
+                        .and_then(|line| line.trim().parse::<i32>().ok())
+                        .filter(|pid| *pid > 0)
+                    {
+                        return pid;
+                    }
                 }
+                assert!(
+                    tokio::time::Instant::now() < deadline,
+                    "timed out waiting for a positive PID in {}",
+                    pid_file.display()
+                );
                 tokio::time::sleep(Duration::from_millis(25)).await;
             }
-            std::fs::read_to_string(pid_file)
-                .unwrap()
-                .trim()
-                .parse()
-                .unwrap()
         }
 
         async fn assert_process_exited(pid: i32, context: &str) {

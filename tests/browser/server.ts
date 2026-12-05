@@ -30,6 +30,8 @@ export class TestServer {
       JSON.stringify({
         language: "en",
         firstRunNoticeConfirmed: true,
+        // These regressions start from an already configured server.
+        onboardingTourSeen: true,
         newLayoutNoticeConfirmed: true,
         whatsNewSeenVersion: "99.0.0",
         proxyConfirmed: true,
