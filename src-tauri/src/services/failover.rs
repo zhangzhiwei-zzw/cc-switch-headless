@@ -32,7 +32,30 @@ pub fn require_failover_provider(
         .map_err(|error| error.to_string())?
         .ok_or_else(|| format!("供应商不存在: {provider_id}"))?;
     if !crate::proxy::provider_router::provider_supports_failover(&app_enum, &provider) {
-        return Err("Codex Official 账号卡不支持自动故障转移".to_string());
+        return Err(match app_enum {
+            AppType::Agy => {
+                "这张卡只能直连（官方订阅、没填 Key 或用了自定义 CA 证书），不能加入故障转移队列"
+                    .to_string()
+            }
+            _ => "Codex Official 账号卡不支持自动故障转移".to_string(),
+        });
+    }
+    // Antigravity 的队列只收和路由那家同协议的卡（选家时也会跳过，防止之后换了路由留下的）。
+    if app_enum == AppType::Agy {
+        let route =
+            crate::mode::current::provider_for(db, &app_enum, crate::mode::current::Purpose::InUse)
+                .map_err(|error| error.to_string())?
+                .filter(|id| id != provider_id)
+                .and_then(|id| db.get_provider_by_id(&id, &app_enum).ok().flatten())
+                .filter(crate::services::provider::agy_direct::can_route);
+        if route.is_some_and(|route| {
+            !crate::proxy::provider_router::same_wire_protocol(&app_enum, &route, &provider)
+        }) {
+            return Err(
+                "这张卡的协议和路由那家不同：Antigravity 一个网关只能用一种协议，不能加入故障转移队列"
+                    .to_string(),
+            );
+        }
     }
     Ok(provider)
 }
@@ -47,7 +70,7 @@ pub async fn get_queue(state: &AppState, app_type: &str) -> Result<Vec<FailoverQ
         .db
         .get_failover_queue(&app_enum)
         .map_err(|e| e.to_string())?;
-    if app_type != "codex" {
+    if !matches!(app_enum, AppType::Codex | AppType::Agy) {
         return Ok(queue);
     }
 

@@ -133,15 +133,15 @@
   },
   "agy": {
     "name": "Antigravity（agy）",
-    "providers": "卡片编辑、模型发现",
-    "routing": false,
+    "providers": "网关配置、卡片编辑与模型发现",
+    "routing": true,
     "mcp": true,
     "skills": true,
     "prompts": true,
     "sessions": true,
-    "deleteSessions": false,
+    "deleteSessions": true,
     "usage": "会话日志",
-    "notes": "模型发现需要服务器安装 agy；Web 不启动会话，卡片不改变直接在 shell 启动的 agy。"
+    "notes": "模型发现需要服务器安装 agy；仅支持删除 CLI 会话。Web 不启动会话或管理官方账号。"
   },
   "omp": {
     "name": "Oh My Pi",
@@ -202,6 +202,18 @@
     "deleteSessions": false,
     "usage": "导入 CLI 会话用量",
     "notes": "官方账号切换与额度查询仅桌面支持。"
+  },
+  "qoder": {
+    "name": "Qoder CLI",
+    "providers": "自定义供应商；累加管理，可设置默认模型",
+    "routing": false,
+    "mcp": true,
+    "skills": true,
+    "prompts": true,
+    "sessions": true,
+    "deleteSessions": false,
+    "usage": "导入 CLI 会话用量",
+    "notes": "支持国际版和国内版；官方账号管理仅桌面支持。"
   },
   "zcode": {
     "name": "ZCode",

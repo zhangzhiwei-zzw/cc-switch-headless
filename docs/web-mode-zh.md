@@ -5,10 +5,10 @@
 > 用**同一个前端源码**起一个本地 HTTP 服务，浏览器打开后界面与桌面版一致。
 >
 > 上游项目：[farion1231/cc-switch](https://github.com/farion1231/cc-switch)（MIT）。
-> 当前对标基线 **v4.0.44**（已合并至上游 `dc5145dab`，标签后 30 个提交），见
-> [`upstream-v4.0.44.lock`](upstream-v4.0.44.lock)。
+> 当前对标基线 **v4.0.48**（已合并至上游 `14507cba3`，标签后 1 个提交），见
+> [`upstream-v4.0.48.lock`](upstream-v4.0.48.lock)。
 
-Web 共支持 18 个应用。ZCode 支持导入服务器现有供应商，CodeBuddy 支持自定义供应商；
+Web 共支持 19 个应用，包括 Qoder CLI 的自定义供应商、默认模型与会话浏览。ZCode 支持导入服务器现有供应商，CodeBuddy 支持自定义供应商；
 两者均可在 Web 浏览会话。CodeBuddy 官方账号和 VS Code Copilot 联动仅在桌面版提供。
 
 Copilot CLI 可管理服务器
@@ -42,7 +42,7 @@ WorkBuddy 可管理自定义模型及模型 ID 归属，官方账号收录、切
 业务层（数据库、供应商切换、配置写入、会话扫描……）两种构建共用；命令层
 （`src-tauri/src/commands/`、`tray_panel.rs` 等）只在桌面版编译，服务端在
 `src-tauri/src/web/routes.rs` 里用同一套 `services/` 接口重新实现了一部分命令
-（当前 189 个命令名，`GET /api/commands` 可实时核对）。
+（当前 190 个命令名，`GET /api/commands` 可实时核对）。
 
 ## 安装
 
@@ -284,7 +284,7 @@ curl -X POST http://127.0.0.1:15800/api/rotate-token \
   默认登录编辑器不显示账号加载动画；已有托管绑定保持原样，不会自动改成默认登录。
 - **Kimi Code**：支持供应商及模型管理、MCP、Skills、提示词、会话阅读和用量同步；配置位于服务端的 `~/.kimi-code`（可通过 `KIMI_CODE_HOME` 覆盖）。采用多供应商共存模式，支持添加、移除及切换默认供应商，不提供本地路由；托管 OAuth 登录、官方模型发现和额度未接入 Web，会话删除由 Kimi Code 管理。详见 [Kimi 接入](kimi-code-integration-zh.md)。
 - **Antigravity（agy）供应商**：可配置 API Key、地址和模型；模型发现由服务器上安装的
-  `agy` CLI 执行。Web 不启动 agy 会话，也不会改变直接在 shell 启动的 agy；页面明确显示此限制。OpenCode 供应商卡也可读取 / 设置 `opencode.json` 顶层默认模型；
+  `agy` CLI 执行。可为共用网关配置设定直连、路由和聚合模式。Web 不启动 agy 会话或管理官方账号。OpenCode 供应商卡也可读取 / 设置 `opencode.json` 顶层默认模型；
 - 设置保存、配置目录查询（含 Codex 聚合设置变更后的即时重写）；用量页的显示设置
   （货币与汇率、侧栏 Today 显示项、请求日志列）存在服务端 `settings.json`，**所有浏览器
   共享**；「记住上次 Tab / 时间范围」用浏览器 localStorage，按浏览器各自独立；

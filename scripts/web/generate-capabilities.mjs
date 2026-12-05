@@ -55,7 +55,7 @@ const output = [
       `| ${name} | ${spec.commands.map((cmd) => `\`${cmd}\``).join(", ") || "通用供应商命令"} |`,
   ),
   "",
-  "Antigravity 支持卡片编辑和服务器 agy CLI 模型发现；Web 不提供会话启动，卡片不会改变用户直接在 shell 启动的 agy。",
+  "Antigravity 支持本地路由、网关配置与服务器 agy CLI 模型发现；Web 不提供会话启动或官方账号管理。",
   "",
   "OpenClaw/Hermes 支持供应商基础管理；工作区、专用配置、记忆及 Web UI 启动入口仍未接入。",
   "",

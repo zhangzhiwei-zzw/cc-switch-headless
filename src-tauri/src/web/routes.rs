@@ -199,6 +199,10 @@ fn dispatch_table() -> &'static HashMap<&'static str, Handler> {
 
         // ---- 供应商 ----
         table.insert(
+            "set_qoder_default_model",
+            set_qoder_default_model as Handler,
+        );
+        table.insert(
             "get_zcode_live_provider_ids",
             get_zcode_live_provider_ids as Handler,
         );
@@ -562,6 +566,7 @@ fn save_settings(context: Arc<Context>, args: Value) -> HandlerFuture {
         // 保存本身是同步的文件写入，放阻塞线程池；聚合设置若要重写 Codex 配置，
         // 得等落盘之后再回异步上下文里做（失败时回滚，和桌面版一致）。
         let save_state = state.clone();
+        let settings_state = state.clone();
         let (existing, stack_changed, unify_changed, without_login_changed, preserve_login_changed) =
             blocking(move || {
                 let existing = crate::settings::get_settings();
@@ -580,7 +585,20 @@ fn save_settings(context: Arc<Context>, args: Value) -> HandlerFuture {
                     != existing.codex_proxy_without_official_login;
                 let preserve_login_changed = merged.preserve_codex_official_auth_on_switch
                     != existing.preserve_codex_official_auth_on_switch;
+                let qoder_changed = crate::qoder_config::edition_for(&merged)
+                    != crate::qoder_config::edition_for(&existing)
+                    || match crate::qoder_config::edition_for(&merged) {
+                        crate::qoder_config::QoderEdition::Global => {
+                            merged.qoder_config_dir != existing.qoder_config_dir
+                        }
+                        crate::qoder_config::QoderEdition::Cn => {
+                            merged.qoder_cn_config_dir != existing.qoder_cn_config_dir
+                        }
+                    };
                 crate::settings::update_settings(merged).map_err(|error| error.to_string())?;
+                if qoder_changed {
+                    crate::qoder_config::reproject_edition(&settings_state);
+                }
                 Ok((
                     existing,
                     stack_changed,
@@ -710,12 +728,13 @@ fn get_config_dir(_context: Arc<Context>, args: Value) -> HandlerFuture {
                 .map(|path| path.to_path_buf())
                 .ok_or_else(|| "无法解析 MiniMax Code 配置目录".to_string())?,
             AppType::Kimi => crate::kimi_config::data_dir(),
-            AppType::Agy => crate::agy_config::agy_dir(),
+            AppType::Agy => crate::agy_config::effective_config_dir(),
             AppType::Dsh => crate::dsh_config::data_dir(),
             AppType::Copilot => crate::copilot_config::copilot_dir(),
             AppType::WorkBuddy => crate::workbuddy_config::data_dir(),
             AppType::Codebuddy => crate::codebuddy_config::data_dir(),
             AppType::ZCode => crate::zcode_config::get_zcode_dir(),
+            AppType::Qoder => crate::qoder_config::data_dir(crate::qoder_config::current_edition()),
         };
         Ok(Value::String(dir.to_string_lossy().to_string()))
     })
@@ -802,6 +821,16 @@ fn add_provider(context: Arc<Context>, args: Value) -> HandlerFuture {
         let state = context.require_state()?;
         blocking(move || {
             let app_type = to_app_type(&app)?;
+            if app_type == AppType::Agy && add_to_live.unwrap_or(true) {
+                return crate::services::provider::agy_direct::save_with_account_manager(
+                    &state,
+                    None,
+                    provider,
+                    editor_save,
+                )
+                .map(Value::Bool)
+                .map_err(|error| error.to_string());
+            }
             let added = ProviderService::add_from_editor(
                 &state,
                 app_type,
@@ -835,6 +864,17 @@ fn update_provider(context: Arc<Context>, args: Value) -> HandlerFuture {
         let state = context.require_state()?;
         blocking(move || {
             let app_type = to_app_type(&app)?;
+            if app_type == AppType::Agy && original_id.as_ref().is_none_or(|id| id == &provider.id)
+            {
+                return crate::services::provider::agy_direct::save_with_account_manager(
+                    &state,
+                    None,
+                    provider,
+                    editor_save,
+                )
+                .map(Value::Bool)
+                .map_err(|error| error.to_string());
+            }
             let updated = ProviderService::update_from_editor(
                 &state,
                 app_type,
@@ -1035,6 +1075,21 @@ fn import_zcode_providers_from_live(context: Arc<Context>, _args: Value) -> Hand
         context,
         crate::services::provider::import_zcode_providers_from_live,
     )
+}
+
+fn set_qoder_default_model(context: Arc<Context>, args: Value) -> HandlerFuture {
+    deferred(move || {
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Args {
+            provider_id: String,
+            model: Option<String>,
+        }
+        let Args { provider_id, model } = parse(args)?;
+        let state = context.require_state()?;
+        ProviderService::set_qoder_default(&state, &provider_id, model.as_deref())
+            .map_err(|error| error.to_string())
+    })
 }
 
 fn get_zcode_live_provider_ids(_context: Arc<Context>, _args: Value) -> HandlerFuture {
@@ -2146,6 +2201,7 @@ fn fetch_models_for_config(_context: Arc<Context>, args: Value) -> HandlerFuture
             custom_user_agent: Option<String>,
             api_format: Option<String>,
             request_headers: Option<std::collections::BTreeMap<String, String>>,
+            include_non_chat_models: Option<bool>,
         }
         let args: Args = parse(args)?;
         let user_agent =
@@ -2161,6 +2217,7 @@ fn fetch_models_for_config(_context: Arc<Context>, args: Value) -> HandlerFuture
                 user_agent,
                 args.api_format.as_deref(),
                 args.request_headers.as_ref(),
+                args.include_non_chat_models.unwrap_or(false),
             )
             .await?,
         )

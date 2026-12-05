@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 # web 模式（cc-switch-server）的前端产物
 dist-web/

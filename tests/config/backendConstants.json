@@ -113,7 +113,8 @@
     "JPY",
     "TWD",
     "TRY",
-    "KRW"
+    "KRW",
+    "THB"
   ],
   "customIcon": {
     "prefix": "data:image/png;base64,",
@@ -138,7 +139,8 @@
     "copilot": null,
     "workbuddy": null,
     "codebuddy": null,
-    "zcode": null
+    "zcode": null,
+    "qoder": null
   },
   "userAgentValid": {
     "": true,
@@ -168,7 +170,21 @@
         "claude-desktop": false,
         "codex": false,
         "gemini": false,
-        "grokbuild": false
+        "grokbuild": false,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
     },
     {
@@ -186,7 +202,21 @@
         "claude-desktop": true,
         "codex": true,
         "gemini": false,
-        "grokbuild": true
+        "grokbuild": true,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
     },
     {
@@ -204,7 +234,21 @@
         "claude-desktop": false,
         "codex": true,
         "gemini": false,
-        "grokbuild": true
+        "grokbuild": true,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
     },
     {
@@ -222,7 +266,21 @@
         "claude-desktop": false,
         "codex": true,
         "gemini": false,
-        "grokbuild": true
+        "grokbuild": true,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
     },
     {
@@ -240,7 +298,21 @@
         "claude-desktop": false,
         "codex": true,
         "gemini": false,
-        "grokbuild": true
+        "grokbuild": true,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
     },
     {
@@ -261,7 +333,21 @@
         "claude-desktop": false,
         "codex": true,
         "gemini": false,
-        "grokbuild": true
+        "grokbuild": true,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
     },
     {
@@ -282,7 +368,21 @@
         "claude-desktop": false,
         "codex": false,
         "gemini": false,
-        "grokbuild": false
+        "grokbuild": false,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
     },
     {
@@ -300,7 +400,21 @@
         "claude-desktop": true,
         "codex": false,
         "gemini": false,
-        "grokbuild": false
+        "grokbuild": false,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
     },
     {
@@ -319,8 +433,134 @@
         "claude-desktop": false,
         "codex": false,
         "gemini": false,
-        "grokbuild": false
+        "grokbuild": false,
+        "opencode": false,
+        "openclaw": false,
+        "hermes": false,
+        "pi": false,
+        "mcode": false,
+        "kimi": false,
+        "dsh": false,
+        "agy": false,
+        "omp": false,
+        "copilot": false,
+        "workbuddy": false,
+        "codebuddy": false,
+        "zcode": false,
+        "qoder": false
       }
+    }
+  ],
+  "appOrder": [
+    {
+      "saved": [],
+      "ordered": [
+        "claude",
+        "claude-desktop",
+        "codex",
+        "gemini",
+        "grokbuild",
+        "opencode",
+        "openclaw",
+        "hermes",
+        "pi",
+        "mcode",
+        "kimi",
+        "dsh",
+        "agy",
+        "omp",
+        "copilot",
+        "workbuddy",
+        "codebuddy",
+        "zcode",
+        "qoder"
+      ]
+    },
+    {
+      "saved": [
+        "codex",
+        "claude",
+        "agy",
+        "grokbuild"
+      ],
+      "ordered": [
+        "codex",
+        "gemini",
+        "claude",
+        "claude-desktop",
+        "agy",
+        "omp",
+        "copilot",
+        "workbuddy",
+        "codebuddy",
+        "zcode",
+        "qoder",
+        "grokbuild",
+        "opencode",
+        "openclaw",
+        "hermes",
+        "pi",
+        "mcode",
+        "kimi",
+        "dsh"
+      ]
+    },
+    {
+      "saved": [
+        "zcode",
+        "gemini"
+      ],
+      "ordered": [
+        "claude",
+        "claude-desktop",
+        "codex",
+        "zcode",
+        "qoder",
+        "gemini",
+        "grokbuild",
+        "opencode",
+        "openclaw",
+        "hermes",
+        "pi",
+        "mcode",
+        "kimi",
+        "dsh",
+        "agy",
+        "omp",
+        "copilot",
+        "workbuddy",
+        "codebuddy"
+      ]
+    },
+    {
+      "saved": [
+        "agy",
+        "agy",
+        "future-app",
+        "claude_desktop",
+        "claude-desktop"
+      ],
+      "ordered": [
+        "claude",
+        "agy",
+        "omp",
+        "copilot",
+        "workbuddy",
+        "codebuddy",
+        "zcode",
+        "qoder",
+        "claude-desktop",
+        "codex",
+        "gemini",
+        "grokbuild",
+        "opencode",
+        "openclaw",
+        "hermes",
+        "pi",
+        "mcode",
+        "kimi",
+        "dsh"
+      ]
     }
   ]
 }
