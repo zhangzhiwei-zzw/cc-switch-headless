@@ -282,7 +282,6 @@ mod tests {
                 ..Default::default()
             },
             db.clone(),
-            None,
         );
         let port = proxy.start().await.unwrap().port;
         let client = reqwest::Client::builder()
