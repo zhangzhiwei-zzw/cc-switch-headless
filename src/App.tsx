@@ -1757,14 +1757,6 @@ function App() {
         className="min-h-0 flex-1 overflow-y-auto scroll-stable overflow-x-hidden px-6 pb-12 pt-4"
       >
         <div className="space-y-4">
-          {activeApp === "agy" && !supports("providerTerminal") && (
-            <p
-              role="note"
-              className="rounded-lg bg-muted p-4 text-sm text-muted-foreground"
-            >
-              {t("webConnection.agyScope")}
-            </p>
-          )}
           <ProviderList
             {...listCallbacks}
             providers={providers}

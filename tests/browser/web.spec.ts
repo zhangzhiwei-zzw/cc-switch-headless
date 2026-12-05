@@ -261,9 +261,9 @@ test("all application pages avoid unsupported commands and hide unavailable acti
       page.getByRole("heading", { name: /Add.*provider/i }),
     ).toHaveCount(0);
   }
-  await expect(page.getByRole("note")).toContainText(
-    "Web can edit Antigravity",
-  );
+  const antigravityNote = page.getByRole("note");
+  await expect(antigravityNote).toContainText("configure local routing");
+  await expect(antigravityNote).toContainText("requires the desktop app");
   await expect(
     page.getByRole("button", { name: /Open terminal/i }),
   ).toHaveCount(0);

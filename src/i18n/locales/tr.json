@@ -5455,7 +5455,7 @@
   },
   "webConnection": {
     "sessionBusy": "Oturum okuma işlemleri meşgul. Kısa bir süre sonra yeniden deneyin.",
-    "agyScope": "Web, Antigravity sağlayıcı kartlarını düzenleyebilir ve modelleri bulabilir. Bu kartlar, kendi terminalinizden başlattığınız agy yapılandırmasını değiştirmez. Karttan oturum başlatmak masaüstü uygulamasını gerektirir. Kimlik bilgileri kopyalanabilir komutlara eklenmez.",
+    "agyScope": "Web üzerinden Antigravity sağlayıcı kartlarını düzenleyebilir, modelleri bulabilir ve yerel yönlendirmeyi yapılandırabilirsiniz. Karttan oturum başlatmak için masaüstü uygulaması gerekir.",
     "token": "Erişim belirteci",
     "login": "Oturum aç",
     "retry": "Yeniden bağlan",

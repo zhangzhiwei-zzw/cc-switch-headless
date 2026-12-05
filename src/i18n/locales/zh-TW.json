@@ -5526,7 +5526,7 @@
   },
   "webConnection": {
     "sessionBusy": "工作階段讀取忙碌中，請稍後重試。",
-    "agyScope": "Web 可編輯 Antigravity 供應商卡片與探索模型，但不會改變你在終端直接啟動的 agy。使用卡片啟動工作階段需要桌面版；金鑰不會放進可複製的指令。",
+    "agyScope": "Web 可編輯 Antigravity 供應商卡片、探索模型並設定本機路由。從卡片啟動工作階段需要桌面版。",
     "token": "存取權杖",
     "login": "登入",
     "retry": "重新連線",

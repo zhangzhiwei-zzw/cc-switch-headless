@@ -5715,7 +5715,7 @@
       "description": "Der Server hat eine unerwartete Antwort gesendet. Prüfe die Reverse-Proxy-Konfiguration und ob die Versionen von Oberfläche und Server übereinstimmen, und versuche es erneut."
     },
     "sessionBusy": "Das Lesen von Sitzungen ist ausgelastet. Bitte versuche es gleich erneut.",
-    "agyScope": "Im Web kannst du Antigravity-Anbieterkarten bearbeiten und Modelle finden. Diese Karten ändern agy nicht, wenn du es direkt in deiner Shell startest. Zum Starten einer Sitzung über eine Karte ist die Desktop-App erforderlich. Zugangsdaten werden nicht in kopierbare Befehle eingefügt."
+    "agyScope": "Im Web kannst du Antigravity-Anbieterkarten bearbeiten, Modelle finden und lokales Routing konfigurieren. Zum Starten einer Sitzung über eine Karte ist die Desktop-App erforderlich."
   },
   "autoUpdate": {
     "toggle": "Updates automatisch herunterladen",

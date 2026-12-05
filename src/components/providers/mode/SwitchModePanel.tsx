@@ -639,6 +639,14 @@ export function SwitchModePanel({
         id="main-content"
         className="min-h-0 flex-1 overflow-y-auto scroll-stable overflow-x-hidden px-6 pb-12 pt-3"
       >
+        {app === "agy" && !supports("providerTerminal") && (
+          <p
+            role="note"
+            className="mb-3 rounded-lg bg-muted p-4 text-sm text-muted-foreground"
+          >
+            {t("webConnection.agyScope")}
+          </p>
+        )}
         {notices.length > 0 && (
           <div role="status" className="mb-3 flex flex-col gap-2">
             {notices}
