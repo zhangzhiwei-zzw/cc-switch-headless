@@ -10,7 +10,7 @@
 | `pageRouting` | 可用 | 11 |
 | `pageSessions` | 可用 | 10 |
 | `pageImportExport` | 可用 | 5 |
-| `pageMcp` | 可用 | 16 |
+| `pageMcp` | 可用 | 17 |
 | `pageSkills` | 可用 | 32 |
 | `pagePrompts` | 可用 | 13 |
 | `pageUsage` | 可用 | 27 |
@@ -54,7 +54,7 @@
 | pi | `get_pi_current_state`, `get_pi_session_discovery`, `update_pi_provider_usage_script` |
 | mcode | 通用供应商命令 |
 | kimi | 通用供应商命令 |
-| agy | `get_agy_models` |
+| agy | `get_agy_models`, `get_agy_admin_gateway_path` |
 | omp | `get_omp_current_state`, `update_pi_provider_usage_script` |
 | dsh | 通用供应商命令 |
 | copilot | 通用供应商命令 |

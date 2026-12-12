@@ -5,22 +5,47 @@
 //! - 托盘菜单更新（仅桌面版）
 //! - 前端事件发射（经 `event_sink`，两种构建一致）
 
-use crate::error::AppError;
-#[cfg(test)]
-use crate::store::AppState;
+use crate::{
+    error::AppError,
+    services::proxy::WeakProxyService,
+    store::{AppState, WeakAppState},
+};
 use std::collections::HashSet;
 use std::sync::Arc;
 #[cfg(test)]
 use tokio::sync::mpsc;
 use tokio::sync::RwLock;
 
+/// 无 `tauri::AppHandle` 时用于还原 `AppState` 的弱引用句柄（避免 `ProxyService -> ProxyServer -> AppState -> ProxyService` 强引用环）
+#[derive(Clone)]
+pub(crate) struct HeadlessAppStateHandle {
+    state: WeakAppState,
+    proxy_service: WeakProxyService,
+}
+
+impl HeadlessAppStateHandle {
+    pub(crate) fn new(state: WeakAppState, proxy_service: WeakProxyService) -> Self {
+        Self {
+            state,
+            proxy_service,
+        }
+    }
+
+    pub(crate) fn upgrade(&self) -> Option<AppState> {
+        let proxy_service = self.proxy_service.upgrade()?;
+        self.state.upgrade(proxy_service)
+    }
+}
+
 /// 故障转移切换管理器
 ///
-/// 负责处理故障转移成功后的供应商切换，确保 UI 能够直观反映当前使用的供应商。
+/// 负责处理故障转移成功后的供应商切换，确保 UI 与持久化路由状态保持一致。
 #[derive(Clone, Default)]
 pub struct FailoverSwitchManager {
     /// 正在处理中的切换（同一应用、供应商和请求路由版本）
     pending_switches: Arc<RwLock<HashSet<String>>>,
+    /// 可选的弱引用应用状态：让纯路由写回脱离对 `tauri::AppHandle` 的硬依赖
+    headless_state: Option<HeadlessAppStateHandle>,
     #[cfg(test)]
     test_switch: Option<TestSwitch>,
 }
@@ -33,8 +58,18 @@ struct TestSwitch {
 }
 
 impl FailoverSwitchManager {
+    #[cfg(test)]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    pub(crate) fn with_headless_state(headless_state: Option<HeadlessAppStateHandle>) -> Self {
+        Self {
+            pending_switches: Arc::new(RwLock::new(HashSet::new())),
+            headless_state,
+            #[cfg(test)]
+            test_switch: None,
+        }
     }
 
     /// Supply the application state without a desktop runtime and observe the real writeback.
@@ -105,9 +140,11 @@ impl FailoverSwitchManager {
             return Ok(false);
         }
 
-        // AppState 由启动流程注册（桌面版 setup / 服务端 bootstrap）。
-        let app_state = crate::store::current();
-        let state = app_state.as_deref();
+        let bound_state = self
+            .headless_state
+            .as_ref()
+            .and_then(HeadlessAppStateHandle::upgrade);
+        let state = bound_state.as_ref();
         #[cfg(test)]
         let state = self.test_switch.as_ref().map(|test| &test.state).or(state);
         let Some(state) = state else {

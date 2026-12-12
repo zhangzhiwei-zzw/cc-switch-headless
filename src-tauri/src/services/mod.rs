@@ -15,6 +15,7 @@ pub mod env_checker;
 pub mod env_manager;
 pub mod exchange_rates;
 pub mod failover;
+pub(crate) mod global_proxy;
 pub mod import_export;
 pub mod ip_diagnostics;
 pub mod kimi_oauth;

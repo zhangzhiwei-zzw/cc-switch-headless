@@ -2,7 +2,38 @@ use crate::database::Database;
 use crate::proxy::providers::codex_oauth_auth::CodexOAuthManager;
 use crate::proxy::providers::xai_oauth_auth::XaiOAuthManager;
 use crate::services::{ProxyService, UsageCache};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Weak};
+
+/// `AppState` 的弱引用视图，供后台服务（如故障转移路由回写）在无 `tauri::AppHandle`
+/// 时安全还原 `AppState` 而不形成强引用环。
+#[derive(Clone)]
+pub(crate) struct WeakAppState {
+    db: Weak<Database>,
+    usage_cache: Weak<UsageCache>,
+    codex_oauth_manager: Weak<CodexOAuthManager>,
+    xai_oauth_manager: Weak<tokio::sync::RwLock<XaiOAuthManager>>,
+}
+
+impl WeakAppState {
+    pub(crate) fn from_state(state: &AppState) -> Self {
+        Self {
+            db: Arc::downgrade(&state.db),
+            usage_cache: Arc::downgrade(&state.usage_cache),
+            codex_oauth_manager: Arc::downgrade(&state.codex_oauth_manager),
+            xai_oauth_manager: Arc::downgrade(&state.xai_oauth_manager),
+        }
+    }
+
+    pub(crate) fn upgrade(&self, proxy_service: ProxyService) -> Option<AppState> {
+        Some(AppState {
+            db: self.db.upgrade()?,
+            proxy_service,
+            usage_cache: self.usage_cache.upgrade()?,
+            codex_oauth_manager: self.codex_oauth_manager.upgrade()?,
+            xai_oauth_manager: self.xai_oauth_manager.upgrade()?,
+        })
+    }
+}
 
 /// 全局应用状态
 #[derive(Clone)]
@@ -17,25 +48,6 @@ pub struct AppState {
     pub xai_oauth_manager: Arc<tokio::sync::RwLock<XaiOAuthManager>>,
 }
 
-/// 进程级 AppState 注册表。
-///
-/// 代理转发链路（故障转移切换）需要在**没有 `AppHandle`** 的地方拿到 AppState：
-/// 桌面版在 `setup` 里注册，服务端在 `bootstrap` 里注册，之后任何地方都能取。
-/// 未注册时返回 `None`（单元测试、启动早期）。
-static CURRENT: OnceLock<Arc<AppState>> = OnceLock::new();
-
-/// 注册进程级 AppState（只生效一次）。
-pub fn set_current(state: Arc<AppState>) {
-    if CURRENT.set(state).is_err() {
-        log::warn!("[app-state] 重复注册 AppState，已忽略");
-    }
-}
-
-/// 取进程级 AppState。
-pub fn current() -> Option<Arc<AppState>> {
-    CURRENT.get().cloned()
-}
-
 impl AppState {
     /// 创建新的应用状态
     pub fn new(db: Arc<Database>) -> Self {
@@ -46,12 +58,14 @@ impl AppState {
         )));
         let proxy_service = ProxyService::new(db.clone());
 
-        Self {
+        let state = Self {
             db,
             proxy_service,
             usage_cache: Arc::new(UsageCache::new()),
             codex_oauth_manager,
             xai_oauth_manager,
-        }
+        };
+        state.proxy_service.bind_app_state(&state);
+        state
     }
 }

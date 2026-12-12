@@ -102,6 +102,11 @@ pub(crate) fn save_with_account_manager(
     // 写文件前先校验，不合法的行连库都不进。
     projection(&provider)?;
     let previous = state.db.get_provider_by_id(&provider.id, &app)?;
+    super::official_account_cards::ensure_official_binding_unchanged(
+        &app,
+        previous.as_ref(),
+        &provider,
+    )?;
     let binding_changed = binding != previous.as_ref().and_then(bound_account_id);
     if accounts.is_none() && binding_changed && binding.is_some() {
         return Err(AppError::Message(
@@ -482,7 +487,10 @@ fn live_settings_of(row: &Value, official: bool) -> Result<Value, AppError> {
 /// 行里 `gateway` 选项的形状：都是单行字符串（模型是字符串数组，请求头是字符串到字符串的
 /// 对象）。agy 只认 `genai` / `openai`；OpenAI 协议必须填地址，Google 的默认地址不是
 /// Chat Completions。
-fn validate_gateway_options(options: Option<&Value>, has_endpoint: bool) -> Result<(), AppError> {
+pub(crate) fn validate_gateway_options(
+    options: Option<&Value>,
+    has_endpoint: bool,
+) -> Result<(), AppError> {
     let invalid = |what: &str| {
         AppError::localized(
             "agy.gateway.invalid",
@@ -636,7 +644,8 @@ fn validate_model_options(value: Option<&Value>) -> Result<(), AppError> {
                 ))
             }
         }
-        // 推理强度变体只在路由模式下发布；genai 协议用不到的档位（xhigh、max）发布时跳过，
+        // 推理强度变体在路由模式下发布，直连只有 Gemini 4 用得上；当前协议或模型用不到的档位
+        // （如 genai 的 max）发布时跳过，
         // 不在这里拦，换协议不会让已存的卡存不进去。
         let levels_ok = match options.get("effortVariants") {
             None | Some(Value::Null) => true,

@@ -64,6 +64,9 @@ import {
   ModelDropdown,
   ModelInputWithFetch,
   NativeConfigEditor,
+  OfficialAccountAddForm,
+  OfficialAccountManagedInfo,
+  useOfficialAccountAddStep,
 } from "./shared";
 import {
   FetchedModelPicker,
@@ -71,7 +74,6 @@ import {
 } from "./FetchedModelPicker";
 import { RequestHeadersEditor } from "./RequestHeadersEditor";
 import { ProviderPresetSelector } from "./ProviderPresetSelector";
-import { CopilotAuthSection } from "./CopilotAuthSection";
 import type { ProviderFormProps } from "./ProviderForm";
 
 const PRESETS = [
@@ -290,16 +292,15 @@ export function CopilotProviderForm({
   showButtons = true,
   onSubmittingChange,
   onSubmitReadyChange,
+  onAccountLoginChange,
   onManageAuthAccounts,
 }: ProviderFormProps) {
   const { t } = useTranslation();
   const isEdit = Boolean(initialData);
   const initialConfig = initialData?.settingsConfig;
-  const [presetId, setPresetId] = useState(
-    isEdit ? "custom" : COPILOT_OFFICIAL_PRESET_ID,
-  );
+  const [presetId, setPresetId] = useState("custom");
   const [category, setCategory] = useState<ProviderCategory>(
-    initialData?.category ?? (isEdit ? "custom" : "official"),
+    initialData?.category ?? "custom",
   );
   // 编辑时按配置认（没有 provider 节点的旧卡也是官方卡），新建时按选的预设
   const isOfficial = isEdit
@@ -308,6 +309,11 @@ export function CopilotProviderForm({
         settingsConfig: initialConfig,
       })
     : category === "official";
+  const isOfficialAccountAdd = !isEdit && isOfficial && supports("pageAuth");
+  const { showOfficialAccountAdd } = useOfficialAccountAddStep(
+    isOfficialAccountAdd,
+    onAccountLoginChange,
+  );
   const [officialModel, setOfficialModel] = useState(
     () => copilotEnvOf(initialConfig).COPILOT_MODEL ?? "",
   );
@@ -351,12 +357,10 @@ export function CopilotProviderForm({
 
   const form = useForm<ProviderFormData>({
     defaultValues: {
-      name: initialData?.name ?? (isEdit ? "" : copilotOfficialPreset.name),
+      name: initialData?.name ?? "",
       notes: initialData?.notes ?? "",
-      websiteUrl:
-        initialData?.websiteUrl ??
-        (isEdit ? "" : copilotOfficialPreset.websiteUrl),
-      icon: initialData?.icon ?? (isEdit ? "" : "githubcopilot"),
+      websiteUrl: initialData?.websiteUrl ?? "",
+      icon: initialData?.icon ?? "",
       iconColor: initialData?.iconColor ?? "",
       settingsConfig: "",
     },
@@ -415,15 +419,17 @@ export function CopilotProviderForm({
     models.every((model) =>
       NUMBER_FIELDS.every((key) => validNumber(model[key])),
     );
-  const ready = Boolean(
-    name.trim() &&
-      (isOfficial ||
-        (!textError &&
-          idValid &&
-          !duplicate &&
-          /^https?:\/\//.test(baseUrl.trim()) &&
-          modelsValid)),
-  );
+  const ready = isOfficialAccountAdd
+    ? false
+    : Boolean(
+        name.trim() &&
+          (isOfficial ||
+            (!textError &&
+              idValid &&
+              !duplicate &&
+              /^https?:\/\//.test(baseUrl.trim()) &&
+              modelsValid)),
+      );
   useEffect(() => {
     onSubmitReadyChange?.(ready);
   }, [ready, onSubmitReadyChange]);
@@ -898,6 +904,18 @@ export function CopilotProviderForm({
     </div>
   );
 
+  if (isOfficialAccountAdd) {
+    return (
+      <OfficialAccountAddForm
+        form={form}
+        presetSelector={presetSelector}
+        showPanel={showOfficialAccountAdd}
+        authProvider="github_copilot"
+        onManageAuthAccounts={onManageAuthAccounts}
+      />
+    );
+  }
+
   return (
     <Form {...form}>
       <form id="provider-form" className="space-y-6" onSubmit={submit}>
@@ -924,14 +942,14 @@ export function CopilotProviderForm({
           {isOfficial ? (
             <>
               {supports("pageAuth") && (
-                <CopilotAuthSection
-                  mode="select"
-                  selectedAccountId={accountId}
-                  onAccountSelect={setAccountId}
-                  noneOptionLabel={t("copilot.form.followCliLogin")}
-                  onManageAccounts={
-                    onManageAuthAccounts
-                      ? () => onManageAuthAccounts("github_copilot")
+                <OfficialAccountManagedInfo
+                  authProvider="github_copilot"
+                  accountId={accountId}
+                  onManageAuthAccounts={onManageAuthAccounts}
+                  onBind={
+                    initialData &&
+                    !resolveManagedAccountId(initialData.meta, "github_copilot")
+                      ? setAccountId
                       : undefined
                   }
                 />

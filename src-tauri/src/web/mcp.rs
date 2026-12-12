@@ -26,6 +26,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("delete_mcp_server_in_config", delete_mcp_server_in_config),
     ("set_mcp_enabled", set_mcp_enabled),
     ("get_mcp_servers", get_mcp_servers),
+    ("scan_unmanaged_mcp_servers", scan_unmanaged_mcp_servers),
     ("get_unreadable_mcp_servers", get_unreadable_mcp_servers),
     ("upsert_mcp_server", upsert_mcp_server),
     ("delete_mcp_server", delete_mcp_server),
@@ -37,6 +38,13 @@ pub const HANDLERS: &[(&str, Handler)] = &[
 // ============================================================================
 // 兼容旧接口：直接读写 ~/.claude.json 的 mcpServers
 // ============================================================================
+
+fn scan_unmanaged_mcp_servers(context: Arc<Context>, _args: Value) -> HandlerFuture {
+    deferred(move || {
+        let state = context.require_state()?;
+        McpService::scan_unmanaged(&state).map_err(|error| error.to_string())
+    })
+}
 
 fn get_claude_mcp_status(_context: Arc<Context>, _args: Value) -> HandlerFuture {
     deferred(|| crate::claude_mcp::get_mcp_status().map_err(|error| error.to_string()))

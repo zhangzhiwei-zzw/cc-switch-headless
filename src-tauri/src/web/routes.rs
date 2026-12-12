@@ -254,6 +254,10 @@ fn dispatch_table() -> &'static HashMap<&'static str, Handler> {
             "set_opencode_default_model",
             set_opencode_default_model as Handler,
         );
+        table.insert(
+            "get_agy_admin_gateway_path",
+            get_agy_admin_gateway_path as Handler,
+        );
         table.insert("get_agy_models", get_agy_models as Handler);
         table.insert(
             "fetch_models_for_config",
@@ -595,7 +599,21 @@ fn save_settings(context: Arc<Context>, args: Value) -> HandlerFuture {
                             merged.qoder_cn_config_dir != existing.qoder_cn_config_dir
                         }
                     };
+                let current_edition = crate::workbuddy_config::edition_for(&merged);
+                let workbuddy_changed = current_edition
+                    != crate::workbuddy_config::edition_for(&existing)
+                    || match current_edition {
+                        crate::workbuddy_config::WorkBuddyEdition::Cn => {
+                            merged.workbuddy_config_dir != existing.workbuddy_config_dir
+                        }
+                        crate::workbuddy_config::WorkBuddyEdition::Global => {
+                            merged.workbuddy_ai_config_dir != existing.workbuddy_ai_config_dir
+                        }
+                    };
                 crate::settings::update_settings(merged).map_err(|error| error.to_string())?;
+                if workbuddy_changed {
+                    crate::workbuddy_config::reproject_edition(&settings_state);
+                }
                 if qoder_changed {
                     crate::qoder_config::reproject_edition(&settings_state);
                 }
@@ -1116,6 +1134,12 @@ fn set_opencode_default_model(_context: Arc<Context>, args: Value) -> HandlerFut
         }),
         Err(error) => Box::pin(async move { Err(error) }),
     }
+}
+
+fn get_agy_admin_gateway_path(_context: Arc<Context>, _args: Value) -> HandlerFuture {
+    deferred(|| {
+        Ok(crate::agy_config::admin_gateway_path().map(|path| path.to_string_lossy().into_owned()))
+    })
 }
 
 fn get_agy_models(_context: Arc<Context>, args: Value) -> HandlerFuture {

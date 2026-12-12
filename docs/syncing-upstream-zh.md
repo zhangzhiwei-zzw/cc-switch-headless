@@ -4,7 +4,7 @@
 上游会持续加新供应商预设、新 CLI 支持、修代理和会话解析的 bug。这份文档是怎么把它们
 合进来、以及合并时要注意什么。
 
-基线记录在 [`upstream-v4.0.48.lock`](upstream-v4.0.48.lock)：那个文件里的
+基线记录在 [`upstream-v4.0.52.lock`](upstream-v4.0.52.lock)：那个文件里的
 `last_merged_commit` 就是「这个 fork 跟到上游哪里」。
 
 ## 一次性配置
@@ -93,6 +93,7 @@ Host github.com
 | 2026-11-22 | v4.0.35 后续提交 → v4.0.38 + 17 commits | 82 | 349 | 14 个文件 |
 | 2026-11-29 | v4.0.38 后续提交 → v4.0.44 + 30 commits | 183 | 627 | 24 个文件 |
 | 2026-12-05 | v4.0.44 后续提交 → v4.0.48 + 1 commit | 149 | 550 | 24 个文件 |
+| 2026-12-12 | v4.0.48 后续提交 → v4.0.52 + 15 commits | 127 | 442 | 27 个文件 |
 
 统计口径：表中「上游提交 / 上游改动文件」都是**相对 merge base** 的上游侧改动，用三点
 diff 与 `rev-list` 计算，别用 `git diff A B`（会把 fork 独有的文件也算成删除）：
@@ -566,10 +567,10 @@ git grep -n "v4\.0\.9" -- README* docs/syncing-upstream-zh.md docs/web-mode-zh.m
 
 ## 合并完更新基线
 
-把 `docs/upstream-v4.0.48.lock` 改名成新的基线并更新内容，例如合到上游 `v4.1.0` 之后：
+把 `docs/upstream-v4.0.52.lock` 改名成新的基线并更新内容，例如合到上游 `v4.1.0` 之后：
 
 ```bash
-git mv docs/upstream-v4.0.48.lock docs/upstream-v4.1.0.lock
+git mv docs/upstream-v4.0.52.lock docs/upstream-v4.1.0.lock
 # 改 upstream_tag / upstream_commit / last_merged_commit / resolved_at
 ```
 
@@ -688,3 +689,9 @@ VS Code Copilot 联动仍由桌面版提供。Copilot Fusion Auto 复用桌面�
 本地 main 合入上游 `14507cba3`。Web 接入 Qoder CLI 自定义供应商、默认模型及配置目录，
 共用 Antigravity 网关编辑与路由；托管账号和 VS Code 联动继续由桌面版提供。
 保留 Web 入口门控、外置主题脚本和无头 CI；沿用上游细分的桌面 CI 范围。
+
+
+### 2026-12-12：同步 v4.0.52 与后续更新
+
+本地 main 合入上游 `75272b3ff`。Web 复用未收录 MCP 服务器发现、WorkBuddy 版本切换与 Antigravity 系统网关提示。
+故障转移使用代理实例关联的弱引用状态，桌面与 Web 继续共用事件出口。

@@ -130,8 +130,6 @@ pub fn bootstrap() -> Option<Arc<AppState>> {
     let state = AppState::new(db);
 
     // 注册进程级 AppState 与托管 OAuth 管理器：转发链路（含故障转移切换）
-    // 从注册表取，服务端没有 Tauri 的 `.manage()` 容器。
-    crate::store::set_current(Arc::new(state.clone()));
     {
         let app_config_dir = crate::config::get_app_config_dir();
         let copilot = Arc::new(tokio::sync::RwLock::new(

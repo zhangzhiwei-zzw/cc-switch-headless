@@ -7,8 +7,9 @@ use crate::proxy::http_client;
 use crate::store::AppState;
 use serde::Serialize;
 use std::net::{Ipv4Addr, SocketAddrV4, TcpStream};
-use std::sync::Mutex;
 use std::time::{Duration, Instant};
+
+use crate::services::global_proxy::PROXY_UPDATE;
 
 /// Inspect the selected outbound route without persisting or changing it.
 #[tauri::command]
@@ -63,8 +64,6 @@ pub async fn set_global_proxy_url(
     // 1. 先验证代理配置是否有效（不应用）
     http_client::validate_proxy(url_opt)?;
 
-    // 保存和应用必须按相同顺序完成，避免运行态与数据库记录不一致。
-    static PROXY_UPDATE: Mutex<()> = Mutex::new(());
     let stored = url_opt.map(str::to_owned);
     run_db_task(&state, move |state| {
         let _update = PROXY_UPDATE
@@ -251,4 +250,40 @@ pub async fn scan_local_proxies() -> Vec<DetectedProxy> {
     })
     .await
     .unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::database::Database;
+    use crate::proxy::http_client::{apply_proxy, get_current_proxy_url, lock_proxy_env};
+    use crate::services::global_proxy::reload_global_proxy_from_db;
+
+    #[test]
+    #[serial_test::serial]
+    fn reload_follows_the_database_proxy_including_clearing_it() {
+        let _lock = lock_proxy_env();
+        let previous = get_current_proxy_url();
+        let db = Database::memory().expect("memory db");
+
+        apply_proxy(None).expect("start direct");
+        db.set_global_proxy_url(Some("http://127.0.0.1:7890"))
+            .expect("store proxy");
+        reload_global_proxy_from_db(&db).expect("reload proxy");
+        assert_eq!(
+            get_current_proxy_url().as_deref(),
+            Some("http://127.0.0.1:7890")
+        );
+
+        db.set_global_proxy_url(None).expect("clear proxy");
+        reload_global_proxy_from_db(&db).expect("reload direct");
+        assert_eq!(get_current_proxy_url(), None);
+
+        apply_proxy(Some("http://127.0.0.1:7890")).expect("apply old proxy");
+        db.set_global_proxy_url(Some("://bad-proxy"))
+            .expect("store invalid proxy");
+        assert!(reload_global_proxy_from_db(&db).is_err());
+        assert_eq!(get_current_proxy_url(), None);
+
+        apply_proxy(previous.as_deref()).expect("restore proxy");
+    }
 }

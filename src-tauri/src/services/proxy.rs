@@ -6,11 +6,13 @@ use crate::app_config::AppType;
 use crate::config::{get_claude_settings_path, read_json_file};
 use crate::database::Database;
 use crate::provider::Provider;
+use crate::proxy::failover_switch::HeadlessAppStateHandle;
 use crate::proxy::server::ProxyServer;
 use crate::proxy::switch_lock::SwitchLockManager;
 use crate::proxy::types::*;
+use crate::store::{AppState, WeakAppState};
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock, Weak};
 use tokio::sync::RwLock;
 
 use crate::live::project::claude::PROXY_TOKEN_PLACEHOLDER;
@@ -19,7 +21,28 @@ use crate::live::project::claude::PROXY_TOKEN_PLACEHOLDER;
 pub struct ProxyService {
     db: Arc<Database>,
     server: Arc<RwLock<Option<ProxyServer>>>,
+    /// AppState 弱引用：让故障转移路由写回在无桌面 AppHandle 时也能执行，且不形成强引用环
+    app_state: Arc<OnceLock<WeakAppState>>,
     switch_locks: SwitchLockManager,
+}
+
+#[derive(Clone)]
+pub(crate) struct WeakProxyService {
+    db: Weak<Database>,
+    server: Weak<RwLock<Option<ProxyServer>>>,
+    app_state: Weak<OnceLock<WeakAppState>>,
+    switch_locks: SwitchLockManager,
+}
+
+impl WeakProxyService {
+    pub(crate) fn upgrade(&self) -> Option<ProxyService> {
+        Some(ProxyService {
+            db: self.db.upgrade()?,
+            server: self.server.upgrade()?,
+            app_state: self.app_state.upgrade()?,
+            switch_locks: self.switch_locks.clone(),
+        })
+    }
 }
 
 /// 客户端连接代理用的地址。`host` 是设置里的客户端地址，没设时是监听地址，后者可能是
@@ -42,8 +65,24 @@ impl ProxyService {
         Self {
             db,
             server: Arc::new(RwLock::new(None)),
+            app_state: Arc::new(OnceLock::new()),
             switch_locks: SwitchLockManager::new(),
         }
+    }
+
+    pub(crate) fn bind_app_state(&self, state: &AppState) {
+        let _ = self.app_state.set(WeakAppState::from_state(state));
+    }
+
+    fn headless_app_state_handle(&self) -> Option<HeadlessAppStateHandle> {
+        let weak_state = self.app_state.get()?.clone();
+        let weak_proxy = WeakProxyService {
+            db: Arc::downgrade(&self.db),
+            server: Arc::downgrade(&self.server),
+            app_state: Arc::downgrade(&self.app_state),
+            switch_locks: self.switch_locks.clone(),
+        };
+        Some(HeadlessAppStateHandle::new(weak_state, weak_proxy))
     }
 
     pub(crate) async fn lock_switch_for_app(
@@ -110,7 +149,11 @@ impl ProxyService {
         }
 
         // 4. 创建并启动服务器
-        let server = ProxyServer::new(config.clone(), self.db.clone());
+        let server = ProxyServer::new_with_failover_state(
+            config.clone(),
+            self.db.clone(),
+            self.headless_app_state_handle(),
+        );
         let info = server
             .start()
             .await
@@ -509,7 +552,11 @@ impl ProxyService {
 
     /// 按 `config` 起一个新服务，动态端口回写进库。
     async fn start_with(&self, config: &ProxyConfig) -> Result<ProxyServer, String> {
-        let server = ProxyServer::new(config.clone(), self.db.clone());
+        let server = ProxyServer::new_with_failover_state(
+            config.clone(),
+            self.db.clone(),
+            self.headless_app_state_handle(),
+        );
         let info = server.start().await.map_err(|e| e.to_string())?;
         if let Err(e) = self
             .persist_ephemeral_listen_port_if_needed(config, info.port)
