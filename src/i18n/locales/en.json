@@ -360,6 +360,8 @@
         "addDescription": "Official accounts are configured and managed centrally in the Auth Center. Each added account automatically appears as an individual card on the provider page for quick switching.",
         "manageAccounts": "Go to Auth Center to manage accounts",
         "accountLabel": "Official account",
+        "webCodexLogin": "This provider follows the current Codex CLI login on the server.",
+        "webCodexBound": "Manage the linked account in the CC Switch desktop app.",
         "unboundAccount": "No official account linked",
         "openAuthCenter": "Open Auth Center",
         "editBoundHelp": "This card is pinned to this official account and cannot switch accounts inside the card. To use another account, switch directly to its card or manage accounts in the Auth Center.",

@@ -360,6 +360,8 @@
         "addDescription": "Resmi hesaplar Auth Center üzerinden merkezi olarak yapılandırılır ve yönetilir. Eklenen her hesap hızlı geçiş için sağlayıcı sayfasında ayrı bir kart olarak otomatik görünür.",
         "manageAccounts": "Hesapları yönetmek için Auth Center'a git",
         "accountLabel": "Resmi hesap",
+        "webCodexLogin": "Bu sağlayıcı, sunucudaki Codex CLI oturumunda kullanılan hesabı izler.",
+        "webCodexBound": "Bağlı hesabı CC Switch masaüstü uygulamasında yönetin.",
         "unboundAccount": "Bağlı resmi hesap yok",
         "openAuthCenter": "Auth Center'ı Aç",
         "editBoundHelp": "Bu kart bu resmi hesaba sabitlenmiştir ve kart içinde hesap değişimini desteklemez. Başka bir hesap kullanmak için doğrudan onun kartına geçin veya Auth Center üzerinden yönetin.",

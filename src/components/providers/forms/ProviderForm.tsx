@@ -3297,13 +3297,20 @@ function ProviderFormFull({
                 variant={useStackLayout ? "stack" : "classic"}
                 directModeFormatNotice={directModeFormatNotice}
               />
-              {isCodexOfficialProvider && (
-                <OfficialAccountManagedInfo
-                  authProvider="codex_oauth"
-                  accountId={selectedCodexAccountId}
-                  onManageAuthAccounts={onManageAuthAccounts}
-                />
-              )}
+              {isCodexOfficialProvider &&
+                (supports("pageAuth") ? (
+                  <OfficialAccountManagedInfo
+                    authProvider="codex_oauth"
+                    accountId={selectedCodexAccountId}
+                    onManageAuthAccounts={onManageAuthAccounts}
+                  />
+                ) : (
+                  <p role="note" className="text-sm text-muted-foreground">
+                    {isCodexOfficialManagedOauthBound
+                      ? t("provider.form.officialManaged.webCodexBound")
+                      : t("provider.form.officialManaged.webCodexLogin")}
+                  </p>
+                ))}
             </>
           )}
 

@@ -206,7 +206,9 @@ test("all application pages avoid unsupported commands and hide unavailable acti
         .json()
         .then((body) => {
           if (String(body.error ?? "").includes("E_NOT_IMPLEMENTED"))
-            unsupported.push(body.error);
+            unsupported.push(
+              `${response.request().postDataJSON()?.cmd}: ${body.error}`,
+            );
         })
         .catch(() => {}),
     );
@@ -283,7 +285,9 @@ test("Web settings pages do not invoke desktop-only configuration commands", asy
           .json()
           .then((body) => {
             if (String(body.error ?? "").includes("E_NOT_IMPLEMENTED"))
-              unsupported.push(body.error);
+              unsupported.push(
+                `${response.request().postDataJSON()?.cmd}: ${body.error}`,
+              );
           })
           .catch(() => {}),
       );
@@ -474,8 +478,14 @@ test("Codex native login editor does not wait for unsupported Web account status
     .getByRole("button", { name: "Edit OpenAI Official", exact: true })
     .click();
   await expect(
-    page.getByRole("combobox", { name: "Sign-in method", exact: true }),
-  ).toHaveText("Follow Codex login");
+    page.getByRole("note").filter({
+      hasText:
+        "This provider follows the current Codex CLI login on the server.",
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Open Auth Center" }),
+  ).toHaveCount(0);
   await expect(
     page.getByText("Loading account status...", { exact: true }),
   ).toHaveCount(0);

@@ -360,6 +360,8 @@
         "addDescription": "Offizielle Konten werden zentral im Auth-Center eingerichtet und verwaltet. Hinzugefügte Konten erscheinen automatisch als eigene Karte auf der Anbieterseite.",
         "manageAccounts": "Konten im Auth-Center verwalten",
         "accountLabel": "Offizielles Konto",
+        "webCodexLogin": "Dieser Anbieter verwendet das aktuell auf dem Server in der Codex CLI angemeldete Konto.",
+        "webCodexBound": "Verwalte das verknüpfte Konto in der Desktop-App von CC Switch.",
         "unboundAccount": "Kein offizielles Konto verknüpft",
         "openAuthCenter": "Auth-Center öffnen",
         "editBoundHelp": "Diese Karte ist fest mit diesem offiziellen Konto verknüpft; ein Kontowechsel innerhalb der Karte wird nicht unterstützt. Wechsle direkt zur jeweiligen Kontokarte oder verwalte Konten im Auth-Center.",

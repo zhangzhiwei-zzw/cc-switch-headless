@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { AlertTriangle } from "lucide-react";
 import type { UseFormReturn } from "react-hook-form";
+import { supports } from "@/lib/capabilities";
 import { authApi } from "@/lib/api";
 import type { AppId, AuthCenterTarget, ManagedAuthProvider } from "@/lib/api";
 import { workbuddyStatusKey } from "@/components/providers/workbuddyOfficial";
@@ -30,15 +31,15 @@ import type { ProviderFormData } from "@/lib/schemas/provider";
 export function useClaudeOfficialAddBlockedByWsl(
   appId: AppId | undefined,
 ): boolean | undefined {
-  const isClaude = appId === "claude";
+  const enabled = appId === "claude" && supports("pageAuth");
   // 与 ClaudeOfficialSection 共用同一缓存
   const { data } = useQuery({
     queryKey: ["claude-login-switch"],
     queryFn: () => authApi.getClaudeLoginSwitch(),
     staleTime: 30000,
-    enabled: isClaude,
+    enabled,
   });
-  if (!isClaude) return false;
+  if (!enabled) return false;
   return data && data.active === false && data.blocked === "wsl";
 }
 

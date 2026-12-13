@@ -360,6 +360,8 @@
         "addDescription": "官方帳號在授權中心統一設定與管理。新增帳號後會自動在供應商頁面顯示為獨立卡片，方便隨時切換。",
         "manageAccounts": "前往授權中心管理帳號",
         "accountLabel": "官方帳號",
+        "webCodexLogin": "此供應商會跟隨伺服器上 Codex CLI 目前登入的帳號。",
+        "webCodexBound": "請在 CC Switch 桌面版管理已綁定的帳號。",
         "unboundAccount": "未綁定官方帳號",
         "openAuthCenter": "前往授權中心",
         "editBoundHelp": "此卡片固定綁定該官方帳號，不支援在卡片內切換帳號。如需使用其他帳號，請直接切換對應帳號卡片或在授權中心管理。",
