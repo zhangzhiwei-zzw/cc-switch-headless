@@ -591,16 +591,6 @@ export function ProviderCard({
             isWorkBuddyOfficial(provider) &&
             supports("pageAuth") ? (
             <WorkBuddyOfficialAccountLine provider={provider} />
-          ) : codexOfficialIdentity === "native_login" ? (
-            <div className="mt-0.5 flex min-w-0 items-center gap-2 text-caption text-fg-2">
-              <span className="min-w-0 truncate" title={manualNote}>
-                {manualNote ??
-                  t("codex.followCodexLoginDescription", {
-                    defaultValue: "账号会随 Codex CLI 当前登录变化",
-                  })}
-              </span>
-              {planSuffix()}
-            </div>
           ) : isCodexOauth && supports("pageAuth") ? (
             <CodexOauthAccountLine
               provider={provider}

@@ -43,7 +43,7 @@ cat > "$CC_TEST_HOME/.pi/agent/models.json" <<'JSON'
 }
 JSON
 
-start_server "$PORT"
+WORKBUDDY_AI_CONFIG_DIR="$CC_TEST_HOME/.workbuddy-ai" start_server "$PORT"
 
 # jget <命令 json> <作用于整个响应的 python 表达式>
 # 例：jget '{"cmd":"get_mcp_servers"}' 'len(d["data"])'
@@ -321,15 +321,31 @@ config=json.load(open(sys.argv[1]))
 print(any(p.get('name') == 'web-relay' for p in config['providers']) and any(m.get('id') == 'test-model' and m.get('provider') == 'web-relay' for m in config['models']))
 PYINNER
 )"
-check "WorkBuddy 自定义模型可保存" "True" \
-  "$(jget '{"cmd":"add_provider","args":{"app":"workbuddy","provider":{"id":"web-buddy","name":"Web buddy","category":"custom","settingsConfig":{"url":"https://example.invalid/v1/chat/completions","apiKey":"fixture-key","models":[{"id":"buddy-model"}]}}}}' 'd["ok"]')"
-check "WorkBuddy 模型归属可读取" "True" \
-  "$(jget '{"cmd":"workbuddy_model_owners"}' 'any(m["id"] == "buddy-model" for m in d["data"])')"
-check "WorkBuddy 模型配置实际落盘" "True" \
-  "$(python3 - "$CC_TEST_HOME/.workbuddy/models.json" <<'PYINNER'
-import json,sys
-print('buddy-model' in json.dumps(json.load(open(sys.argv[1]))))
+# 显式选择版本，避免测试依赖运行器的系统语言。两版使用不同模型，防止误读上一轮的配置。
+for edition in cn global; do
+  directory=.workbuddy
+  if [ "$edition" = global ]; then directory=.workbuddy-ai; fi
+  request=$(call '{"cmd":"get_settings"}' | python3 -c '
+import json, sys
+settings = json.load(sys.stdin)["data"]
+settings["workbuddyEdition"] = sys.argv[1]
+print(json.dumps({"cmd":"save_settings","args":{"settings":settings}}))
+' "$edition")
+  check "WorkBuddy 切换版本 $edition" "True" "$(jget "$request" 'd["ok"]')"
+  request=$(cat <<JSON
+{"cmd":"add_provider","args":{"app":"workbuddy","provider":{"id":"web-buddy-$edition","name":"Web buddy $edition","category":"custom","settingsConfig":{"url":"https://example.invalid/v1/chat/completions","apiKey":"fixture-key","models":[{"id":"buddy-model-$edition"}]}}}}
+JSON
+)
+  check "WorkBuddy $edition 自定义模型可保存" "True" "$(jget "$request" 'd["ok"]')"
+  check "WorkBuddy $edition 模型归属可读取" "True" \
+    "$(jget '{"cmd":"workbuddy_model_owners"}' "any(m['id'] == 'buddy-model-$edition' for m in d['data'])")"
+  check "WorkBuddy $edition 模型配置实际落盘" "True" \
+    "$(python3 - "$CC_TEST_HOME/$directory/models.json" "buddy-model-$edition" <<'PYINNER'
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as file:
+    print(any(model["id"] == sys.argv[2] for model in json.load(file)["models"]))
 PYINNER
 )"
+done
 
 summary
