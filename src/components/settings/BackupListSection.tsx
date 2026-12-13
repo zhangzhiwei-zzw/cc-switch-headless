@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
+import { Button, IconButton } from "@/components/ui/button";
 import { HoverTip } from "@/components/ui/hover-tip";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -194,7 +194,12 @@ export function BackupListSection({
               onSettingsChange({ backupIntervalHours: Number(v) })
             }
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger
+              className="h-9"
+              aria-label={t("settings.backupManager.intervalLabel", {
+                defaultValue: "Auto-backup Interval",
+              })}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -249,7 +254,12 @@ export function BackupListSection({
               onSettingsChange({ backupRetainCount: Number(v) })
             }
           >
-            <SelectTrigger className="h-9">
+            <SelectTrigger
+              className="h-9"
+              aria-label={t("settings.backupManager.retainLabel", {
+                defaultValue: "Backup Retention",
+              })}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -277,7 +287,12 @@ export function BackupListSection({
                 onSettingsChange({ backupMaxTotalMb: Number(v) })
               }
             >
-              <SelectTrigger className="h-9">
+              <SelectTrigger
+                className="h-9"
+                aria-label={t("settings.backupManager.maxTotalLabel", {
+                  defaultValue: "Backup Size Limit",
+                })}
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -378,24 +393,26 @@ export function BackupListSection({
                         autoFocus
                         disabled={isRenaming}
                       />
-                      <Button
+                      <IconButton
+                        label={t("common.confirm")}
                         variant="ghost"
                         size="icon"
                         className="h-6 w-6 shrink-0"
                         onClick={handleConfirmRename}
                         disabled={isRenaming || !editValue.trim()}
                       >
-                        <Check className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
+                        <Check aria-hidden="true" className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <IconButton
+                        label={t("common.cancel")}
                         variant="ghost"
                         size="icon"
                         className="h-6 w-6 shrink-0"
                         onClick={handleCancelRename}
                         disabled={isRenaming}
                       >
-                        <X className="h-3.5 w-3.5" />
-                      </Button>
+                        <X aria-hidden="true" className="h-3.5 w-3.5" />
+                      </IconButton>
                     </div>
                   ) : (
                     <>

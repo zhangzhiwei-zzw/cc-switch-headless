@@ -1,0 +1,8 @@
+upstream_repository = "farion1231/cc-switch"
+upstream_tag = "v4.0.53"
+upstream_commit = "8f0a0e4d067040fb55416babf117e2ee35e5d48c"
+resolved_at = "2026-12-13"
+
+# main 与标签一致。本次合入 29 个提交、148 个上游文件。
+last_merged_commit = "8f0a0e4d067040fb55416babf117e2ee35e5d48c"
+last_merged_tag = "v4.0.53"
