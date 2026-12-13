@@ -5,7 +5,7 @@
 > 用**同一个前端源码**起一个本地 HTTP 服务，浏览器打开后界面与桌面版一致。
 >
 > 上游项目：[farion1231/cc-switch](https://github.com/farion1231/cc-switch)（MIT）。
-> 当前对标基线 **v4.0.53**（已合并至上游 `8f0a0e4d0`），见
+> 当前对标基线 **v4.0.53**（已合并至上游 `49e07f608`），见
 > [`upstream.lock`](upstream.lock)。
 
 Web 共支持 19 个应用，包括 Qoder CLI 的自定义供应商、默认模型与会话浏览。ZCode 支持导入服务器现有供应商，CodeBuddy 支持自定义供应商；

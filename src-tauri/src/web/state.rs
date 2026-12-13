@@ -469,10 +469,13 @@ fn spawn_background_tasks(state: &AppState) {
             const SESSION_SYNC_INTERVAL_SECS: u64 = 10 * 60;
             let mut interval =
                 tokio::time::interval(std::time::Duration::from_secs(SESSION_SYNC_INTERVAL_SECS));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            let mut startup = true;
 
             loop {
                 interval.tick().await;
-                if !crate::settings::get_settings().session_auto_sync_enabled {
+                let backfill = std::mem::take(&mut startup);
+                if !backfill && !crate::settings::get_settings().session_auto_sync_enabled {
                     continue;
                 }
                 let _guard = crate::services::session_usage::session_sync_mutex()
@@ -480,7 +483,19 @@ fn spawn_background_tasks(state: &AppState) {
                     .await;
                 let db = db.clone();
                 let task = crate::host::spawn_blocking(move || {
-                    crate::services::session_usage::sync_all_unlocked(&db)
+                    // 手动模式仅回填数据库已有记录，不扫描会话文件。
+                    if backfill {
+                        if let Err(error) = db.backfill_missing_usage_costs() {
+                            log::warn!("启动时回填用量费用失败: {error}");
+                        }
+                    }
+                    let result = if crate::settings::get_settings().session_auto_sync_enabled {
+                        crate::services::session_usage::sync_all_unlocked(&db)
+                    } else {
+                        crate::services::session_usage::SessionSyncResult::default()
+                    };
+                    db.shrink_memory();
+                    result
                 });
                 if let Ok(result) = task.await {
                     if !result.errors.is_empty() {
