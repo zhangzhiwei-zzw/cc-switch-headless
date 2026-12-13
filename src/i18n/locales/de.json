@@ -1614,6 +1614,7 @@
     "emptySearchContent": "Kein Sitzungstitel, Ordner oder Nachrichtentext enthält „{{query}}“",
     "contentSearchToggle": "Nachrichtentext durchsuchen",
     "contentSearchToggleFailed": "Die Einstellung für die Nachrichtentextsuche konnte nicht geändert werden: {{error}}",
+    "contentIndexIncomplete": "Textindex aktualisiert {{updated}}, unverändert {{unchanged}}, fehlgeschlagen {{failed}}. Ergebnisse eventuell unvollständig.",
     "contentIndexing": "Nachrichtentext wird indiziert ({{processed}}/{{total}}). Texttreffer sind möglicherweise unvollständig",
     "contentSearchFailed": "Textsuche fehlgeschlagen; derzeit kann nur in Titeln, Ordnern und der ersten/letzten Nachricht gesucht werden",
     "contentHitPrefix": "Text: ",

@@ -10,7 +10,7 @@ assets
 docs
 !docs/
 docs/**
-!docs/upstream-*.lock
+!docs/upstream.lock
 tests
 *.md
 !README.md

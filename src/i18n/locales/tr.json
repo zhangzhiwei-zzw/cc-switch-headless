@@ -1527,6 +1527,7 @@
     "emptySearchContent": "Başlığı, klasörü veya mesaj metni “{{query}}” içeren oturum yok",
     "contentSearchToggle": "Mesaj metninde ara",
     "contentSearchToggleFailed": "Mesaj metni arama ayarı değiştirilemedi: {{error}}",
+    "contentIndexIncomplete": "Metin dizininde {{updated}} güncellendi, {{unchanged}} değişmedi, {{failed}} başarısız. Sonuçlar eksik olabilir.",
     "contentIndexing": "Mesaj metni dizinleniyor ({{processed}}/{{total}}). Metin eşleşmeleri eksik olabilir",
     "contentSearchFailed": "Metin araması başarısız oldu; şu anda yalnızca başlık, klasör ve ilk/son mesajlarda arama yapılabiliyor",
     "contentHitPrefix": "Metin: ",

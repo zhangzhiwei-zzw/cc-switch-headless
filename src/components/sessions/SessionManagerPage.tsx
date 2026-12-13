@@ -1512,6 +1512,24 @@ export function SessionManagerPage({
               </div>
             )}
 
+          {trimmedQuery &&
+            indexStatus &&
+            !indexStatus.running &&
+            !!indexStatus.failed && (
+              <p
+                role="status"
+                className="m-0 mx-6 mt-2 shrink-0 text-caption text-fg-2"
+              >
+                {t("sessionManager.contentIndexIncomplete", {
+                  defaultValue:
+                    "正文索引已更新 {{updated}} 个，未变化 {{unchanged}} 个，失败 {{failed}} 个。搜索结果可能不完整。",
+                  updated: indexStatus.updated ?? 0,
+                  unchanged: indexStatus.unchanged ?? 0,
+                  failed: indexStatus.failed,
+                })}
+              </p>
+            )}
+
           {trimmedQuery && indexStatus?.running && (
             <p
               role="status"

@@ -1614,6 +1614,7 @@
     "emptySearchContent": "No session title, folder or message text contains “{{query}}”",
     "contentSearchToggle": "Search message text",
     "contentSearchToggleFailed": "Couldn’t change the message text search setting: {{error}}",
+    "contentIndexIncomplete": "Text index updated {{updated}}, unchanged {{unchanged}}, failed {{failed}}. Results may be incomplete.",
     "contentIndexing": "Indexing message text ({{processed}}/{{total}}). Text matches may be incomplete",
     "contentSearchFailed": "Text search failed, so only titles, folders and first/last messages can be searched right now",
     "contentHitPrefix": "Text: ",

@@ -657,17 +657,16 @@ async fn custom_asset(dir: &Path, requested: &str, gzip: bool) -> Option<Respons
 }
 
 fn embedded_asset(requested: &str, gzip: bool) -> Option<Response> {
-    let source = EmbeddedWeb::get(requested)?;
     if gzip {
         if let Some(compressed) = EmbeddedWeb::get(&format!("{requested}.gz")) {
-            return Some(assets::response(
-                requested,
-                compressed.data.into_owned(),
-                true,
-            ));
+            return Some(assets::response(requested, compressed.data, true));
         }
     }
-    Some(assets::response(requested, source.data.into_owned(), false))
+    Some(assets::response(
+        requested,
+        EmbeddedWeb::get(requested)?.data,
+        false,
+    ))
 }
 
 async fn readiness(AxumState(context): AxumState<Arc<Context>>) -> Response {
@@ -1019,7 +1018,7 @@ async fn env_info(AxumState(context): AxumState<Arc<Context>>) -> Response {
         "mode": "web",
         "buildCommit": env!("CC_SWITCH_BUILD_COMMIT"),
         "instance": context.cookie_name,
-        "upstream": include_str!("../../../docs/upstream-v4.0.53.lock"),
+        "upstream": include_str!("../../../docs/upstream.lock"),
         "version": env!("CARGO_PKG_VERSION"),
         "homeDir": dirs::home_dir().map(|path| path.to_string_lossy().to_string()),
         "configDir": crate::config::get_app_config_dir().to_string_lossy().to_string(),

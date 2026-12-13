@@ -178,6 +178,28 @@ describe("loadTranscript", () => {
 });
 
 describe("useSessionTranscript", () => {
+  it("切换会话取消旧请求，不回退到全量读取", async () => {
+    const signals: AbortSignal[] = [];
+    api.streamMessages.mockImplementation(
+      (_p, _s, _push, signal: AbortSignal) =>
+        new Promise((_resolve, reject) => {
+          signals.push(signal);
+          signal.addEventListener("abort", () => reject(signal.reason));
+        }),
+    );
+    const { rerender, unmount } = renderHook(
+      (path: string) => useSessionTranscript("claude", path),
+      { initialProps: "/a", wrapper: wrapperWith(newClient()) },
+    );
+    await waitFor(() => expect(signals).toHaveLength(1));
+    rerender("/b");
+    await waitFor(() => expect(signals).toHaveLength(2));
+    expect(signals[0].aborted).toBe(true);
+    expect(signals[1].aborted).toBe(false);
+    unmount();
+    await waitFor(() => expect(signals[1].aborted).toBe(true));
+    expect(api.getMessages).not.toHaveBeenCalled();
+  });
   it("首包到达即有数据，Done 后结束流式状态", async () => {
     let push: (chunk: TranscriptChunk) => void = () => {};
     let finish: () => void = () => {};

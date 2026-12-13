@@ -113,6 +113,7 @@ export const loadTranscript = async (
   providerId: string,
   sourcePath: string,
   onProgress?: (state: TranscriptState) => void,
+  signal?: AbortSignal,
 ): Promise<TranscriptState> => {
   let state = EMPTY_TRANSCRIPT;
   let received = false;
@@ -123,19 +124,27 @@ export const loadTranscript = async (
   });
 
   try {
-    await sessionsApi.streamMessages(providerId, sourcePath, (chunk) => {
-      received = true;
-      try {
-        state = applyTranscriptChunk(state, chunk);
-      } catch (error) {
-        failure = error;
-        settle();
-        return;
-      }
-      onProgress?.(state);
-      if (state.done) settle();
-    });
+    await sessionsApi.streamMessages(
+      providerId,
+      sourcePath,
+      (chunk) => {
+        if (signal?.aborted) return;
+        received = true;
+        try {
+          state = applyTranscriptChunk(state, chunk);
+        } catch (error) {
+          failure = error;
+          settle();
+          return;
+        }
+        onProgress?.(state);
+        if (state.done) settle();
+      },
+      signal,
+    );
+    signal?.throwIfAborted();
   } catch (error) {
+    if (signal?.aborted) throw error;
     if (!received) return loadTranscriptOnce(providerId, sourcePath);
     throw error;
   }
@@ -176,12 +185,17 @@ export const useSessionTranscript = (
   const queryKey = sessionKeys.transcript(providerId, sourcePath);
   const query = useQuery<TranscriptState>({
     queryKey,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       const previous = queryClient.getQueryData<TranscriptState>(queryKey);
       const live = !previous?.done;
-      return loadTranscript(providerId!, sourcePath!, (state) => {
-        if (live) queryClient.setQueryData(queryKey, state);
-      });
+      return loadTranscript(
+        providerId!,
+        sourcePath!,
+        (state) => {
+          if (live) queryClient.setQueryData(queryKey, state);
+        },
+        signal,
+      );
     },
     enabled: Boolean(providerId && sourcePath),
     staleTime: 30 * 1000,

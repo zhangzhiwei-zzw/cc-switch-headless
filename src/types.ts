@@ -648,8 +648,11 @@ export interface SessionContentHit {
   matchCount: number;
 }
 
-/** 正文索引的进度；running 为 false 且 processed === total 时索引已是最新 */
+/** 正文索引的进度；processed 包含未变化及失败的源 */
 export interface SessionIndexStatus {
+  updated?: number;
+  unchanged?: number;
+  failed?: number;
   running: boolean;
   processed: number;
   total: number;

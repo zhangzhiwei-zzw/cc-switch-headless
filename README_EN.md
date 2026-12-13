@@ -4,7 +4,7 @@
 
 ### Headless web server for CC Switch
 
-**Manage providers, local routing and sessions for Claude Code / Codex / Gemini CLI and 11 more AI CLIs — from a browser. Reuses the desktop frontend over HTTP, with features gated by Web capabilities.**
+**Manage providers, local routing and sessions across 19 applications including Claude Code, Codex and Gemini CLI in your browser. Reuses the desktop frontend over HTTP, with features gated by Web capabilities.**
 
 [![Based on cc-switch v4.0.53](https://img.shields.io/badge/based%20on-cc--switch%20v4.0.53-blue)](https://github.com/farion1231/cc-switch)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey.svg)](LICENSE)

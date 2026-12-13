@@ -54,7 +54,17 @@ Web shim 保持现有调用语义：成功 resolve `data`，失败以字符串 r
 
 `E_CONTRACT` 是浏览器发现结构不匹配时产生的本地错误，不是上述服务端分类。会话流尚未开始读取时遇到并发限制返回 HTTP 429；开始传输后读取失败通过 NDJSON `type=error` 报告，HTTP 状态可能已是 200。客户端必须看到 `type=done` 才算传输完整。
 
-HTTP 日志包含编号、已知命令、状态、错误分类及 `elapsed_ms`；不记录参数或正文，未知 URL 使用固定占位路径。流式接口的 elapsed_ms 是生成响应头的时间，不代表整个流完成耗时。会话流内部失败另外记录编号和错误分类。
+HTTP 日志包含编号、已知命令、状态、错误分类及 `elapsed_ms`；不记录参数或正文，未知 URL 使用固定占位路径。流式接口的 elapsed_ms 是生成响应头的时间，不代表整个流完成耗时。服务端还会在会话流结束时记录同一请求编号的 `web transcript` 日志，包含 `outcome`、首包准备时间 `first_ms`、解析时间 `parse_ms`、整个流的 `elapsed_ms`、缓存命中 `cached` 和已生成的消息批次字节数 `payload_bytes`。客户端切换会话会中止 HTTP 请求，取消信号只在浏览器内部传递。
+
+### 正文索引状态
+
+`sync_session_index`、`session-index-status` 事件与 `search_session_content` 的 `status` 使用同一种结构。旧客户端可以忽略新增字段。
+
+```json
+{"running":false,"processed":10,"total":10,"updated":3,"unchanged":6,"failed":1}
+```
+
+`processed` 包括已更新、指纹未变化和失败的会话。判断是否全部处理成功还要检查 `failed`。两个读取名额都在使用时，后台索引等待空位，前台读取返回 `E_BUSY`。失败的会话保留之前的索引，在下一次同步时重试。
 
 ## 三层契约
 

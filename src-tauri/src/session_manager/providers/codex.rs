@@ -260,14 +260,44 @@ const INJECTED_USER_PREFIXES: [&str; 4] = [
 ];
 
 pub fn load_messages(path: &Path) -> Result<Vec<SessionMessage>, String> {
+    load_messages_bounded(path, u64::MAX, || false)
+}
+
+#[test]
+fn bounded_rollout_checks_decoded_bytes_and_cancellation() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("rollout-test.jsonl.zst");
+    let body = b"{}\n{}\n";
+    std::fs::write(&path, zstd::stream::encode_all(&body[..], 1).unwrap()).unwrap();
+    assert!(load_messages_bounded(&path, 6, || false).is_ok());
+    assert!(load_messages_bounded(&path, 5, || false)
+        .unwrap_err()
+        .starts_with("E_SESSION_LIMIT"));
+    assert_eq!(
+        load_messages_bounded(&path, 6, || true).unwrap_err(),
+        "E_CANCELLED"
+    );
+}
+
+pub(crate) fn load_messages_bounded(
+    path: &Path,
+    limit: u64,
+    cancelled: impl Fn() -> bool,
+) -> Result<Vec<SessionMessage>, String> {
     let reader = codex_rollout_file::open_reader(path)
         .map_err(|e| format!("Failed to open session file: {e}"))?;
-    let mut lines = LineSpans::new(reader);
+    let mut lines = LineSpans::new(std::io::Read::take(reader, limit.saturating_add(1)));
     let mut parser = RolloutParser::default();
     while let Some(line) = lines
         .next_line()
         .map_err(|e| format!("Failed to read session file: {e}"))?
     {
+        if cancelled() {
+            return Err("E_CANCELLED".into());
+        }
+        if line.span.offset + u64::from(line.span.len) > limit {
+            return Err("E_SESSION_LIMIT: 会话解压后超过读取限额".into());
+        }
         let mut bytes = line.bytes;
         while let [rest @ .., b'\n' | b'\r'] = bytes {
             bytes = rest;

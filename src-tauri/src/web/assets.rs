@@ -27,8 +27,16 @@ pub fn accepts_gzip(headers: &HeaderMap) -> bool {
     explicit.unwrap_or(wildcard)
 }
 
-pub fn response(path: &str, bytes: Vec<u8>, gzip: bool) -> Response {
-    let mut response = bytes.into_response();
+pub fn response(
+    path: &str,
+    bytes: impl Into<std::borrow::Cow<'static, [u8]>>,
+    gzip: bool,
+) -> Response {
+    let mut response = match bytes.into() {
+        std::borrow::Cow::Borrowed(data) => bytes::Bytes::from_static(data),
+        std::borrow::Cow::Owned(data) => bytes::Bytes::from(data),
+    }
+    .into_response();
     let headers = response.headers_mut();
     if let Ok(value) =
         HeaderValue::from_str(mime_guess::from_path(path).first_or_octet_stream().as_ref())

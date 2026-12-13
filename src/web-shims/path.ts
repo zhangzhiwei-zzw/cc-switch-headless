@@ -32,8 +32,11 @@ export async function join(...parts: string[]): Promise<string> {
     if (acc.length === 0) {
       return part;
     }
-    if (part.startsWith("/")) {
-      return part;
+    // The server and the browser may use different operating systems.
+    const windows = /^(?:[a-z]:[\\/]|\\\\)/i;
+    if (part.startsWith("/") || windows.test(part)) return part;
+    if (windows.test(acc)) {
+      return acc.replace(/[\\/]+$/, "") + "\\" + part.replace(/\//g, "\\");
     }
     return acc.endsWith("/") ? `${acc}${part}` : `${acc}/${part}`;
   }, "");

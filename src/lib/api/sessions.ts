@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { isTauriRuntime } from "@/lib/platform";
 import { generateUUID } from "@/utils/uuid";
 import type {
   ContentRef,
@@ -95,6 +96,7 @@ export const sessionsApi = {
     providerId: string,
     sourcePath: string,
     onChunk: (chunk: TranscriptChunk) => void,
+    signal?: AbortSignal,
   ): Promise<void> {
     const channel = new Channel<TranscriptChunk>();
     channel.onmessage = onChunk;
@@ -102,6 +104,7 @@ export const sessionsApi = {
       providerId,
       sourcePath,
       onChunk: channel,
+      ...(!isTauriRuntime() && signal ? { signal } : {}),
     });
   },
 

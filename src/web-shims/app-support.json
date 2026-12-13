@@ -192,7 +192,7 @@
     "notes": "管理服务器 WorkBuddy 模型配置、MCP、Skills 和提示词，支持会话阅读；官方账号收录、切换、额度与应用启动仅在桌面版提供。"
   },
   "codebuddy": {
-    "name": "CodeBuddy",
+    "name": "CodeBuddy CLI",
     "providers": "自定义供应商；累加管理",
     "routing": false,
     "mcp": true,

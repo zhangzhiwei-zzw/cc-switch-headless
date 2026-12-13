@@ -4,7 +4,7 @@
 上游会持续加新供应商预设、新 CLI 支持、修代理和会话解析的 bug。这份文档是怎么把它们
 合进来、以及合并时要注意什么。
 
-基线记录在 [`upstream-v4.0.53.lock`](upstream-v4.0.53.lock)：那个文件里的
+基线记录在 [`upstream.lock`](upstream.lock)：那个文件里的
 `last_merged_commit` 就是「这个 fork 跟到上游哪里」。
 
 ## 一次性配置
@@ -18,6 +18,15 @@ git fetch upstream --tags
 不会撞名（这也是当初特意取这个前缀的原因）。
 
 ## 每次同步
+
+在干净的本地 `main` 上使用以下命令。脚本不会提交、推送或创建分支。
+
+1. `pnpm upstream:check` 拉取上游 main 和标签，列出未合入的提交和文件统计。工作区不变。
+2. `pnpm upstream:sync` 拉取并合并，停在提交前。如有冲突，保留 Web 适配、合入上游版本号，逐个 `git add` 已解决的文件，随后用 `pnpm upstream:sync --continue`。续跑使用 MERGE_HEAD，避免混入之后的上游更新。
+3. 检查自动更新的基线、徽章和应用数，补充下方同步记录。运行 `pnpm upstream:verify` 检查历史和元数据、Web 契约、类型、无头编译及桌面测试目标。需安装桌面构建依赖。只核对元数据可用 `node scripts/upstream.mjs metadata`。
+4. 用 `git status` 和 `git diff HEAD` 审核，再暂存基线与文档并执行 `git commit`。合并期间可用 `git merge --abort` 放弃合并。
+
+### 手工同步
 
 ```bash
 git switch main
@@ -562,25 +571,15 @@ git grep -n "v4\.0\.9" -- README* docs/syncing-upstream-zh.md docs/web-mode-zh.m
 | `package.json`、`src-tauri/Cargo.toml`、`src-tauri/tauri.conf.json` | 版本号（`tauri.conf.json` 通常随上游一起变） |
 | `README.md`、`README_EN.md` | 徽章里的基线版本 |
 | `docs/web-mode-zh.md` | 开头「当前对标基线」与 lock 链接 |
-| `docs/syncing-upstream-zh.md` | 本文的基线链接、冲突实测表新增一行、已固化适配点 |
-| `.github/workflows/release-server.yml` | 发版正文里的上游版本号（**v4.0.14 这次就漏过，发布前才发现要补**） |
-| `docs/upstream-*.lock` | 改名为新基线并更新内容（见下一节） |
+| `docs/syncing-upstream-zh.md` | 补充冲突统计和 Web 适配记录 |
+| `.github/workflows/release-server.yml` | 检查产物记录与基线一致，发版正文由元数据生成 |
+| `docs/upstream.lock` | 固定文件名，脚本更新内容 |
 
 ## 合并完更新基线
 
-把 `docs/upstream-v4.0.53.lock` 改名成新的基线并更新内容，例如合到上游 `v4.1.0` 之后：
-
-```bash
-git mv docs/upstream-v4.0.53.lock docs/upstream-v4.1.0.lock
-# 改 upstream_tag / upstream_commit / last_merged_commit / resolved_at
-```
-
-`upstream_commit` 取 **tag peel 后的 commit**（`git ls-remote upstream 'refs/tags/v4.1.0*'`
-能看到 tag 对象和它指向的 commit；本地可用 `git rev-parse 'v4.1.0^{}'`），
-`last_merged_commit` 填这次 merge 进来的上游最新提交（通常是 `upstream/main` 的 tip）。
-
-`last_merged_commit` 往往比 tag 多几个提交（上游 tag 之后还在继续修 bug），多几个用
-`git rev-list --count <tag-peel>..<last_merged_commit>` 算，并写进 lock 的注释里。
+`docs/upstream.lock` 由同步脚本根据本次合并提交可达的最新正式版本标签生成。
+`upstream_commit` 是标签指向的提交，`last_merged_commit` 是实际合入的上游提交。
+Docker、服务端诊断和 Linux / Windows 发布产物共用此文件。手工同步解决冲突后也可使用 `pnpm upstream:sync --continue`。
 
 ## 发版
 

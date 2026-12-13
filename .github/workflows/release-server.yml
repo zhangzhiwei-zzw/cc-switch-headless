@@ -163,7 +163,11 @@ jobs:
           name="cc-switch-server-linux-${{ matrix.arch }}"
           mv cc-switch-server "$name"
           sha256sum "$name" > "$name.sha256"
-          lock=$(ls docs/upstream-*.lock | sort -V | tail -n 1)
+          lock=docs/upstream.lock
+          # Manual builds can check out an older tag with a versioned lock.
+          if [[ ! -f "$lock" ]]; then
+            lock=$(ls docs/upstream-*.lock | sort -V | tail -n 1)
+          fi
           upstream=$(sed -n 's/^last_merged_commit *= *"\([^"]*\)".*/\1/p' "$lock")
           upstream_tag=$(sed -n 's/^upstream_tag *= *"\([^"]*\)".*/\1/p' "$lock")
           test -n "$upstream" && test -n "$upstream_tag"
@@ -251,8 +255,11 @@ jobs:
           "$hash  $name.exe" | Out-File -Encoding ascii "$name.exe.sha256"
           Get-Content "$name.exe.sha256"
           Get-Item "$name.exe" | Select-Object Name, Length
-          $lock = Get-ChildItem "docs/upstream-*.lock" | Sort-Object Name | Select-Object -Last 1
-          $lockText = Get-Content -Raw $lock.FullName
+          $lock = "docs/upstream.lock"
+          if (-not (Test-Path $lock)) {
+            $lock = (Get-ChildItem "docs/upstream-*.lock" | Sort-Object Name | Select-Object -Last 1).FullName
+          }
+          $lockText = Get-Content -Raw $lock
           $upstream = [regex]::Match($lockText, '(?m)^last_merged_commit *= *"([^"]+)"').Groups[1].Value
           $upstreamTag = [regex]::Match($lockText, '(?m)^upstream_tag *= *"([^"]+)"').Groups[1].Value
           if (-not $upstream -or -not $upstreamTag) { throw "Missing upstream provenance" }

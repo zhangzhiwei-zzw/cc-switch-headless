@@ -1,9 +1,6 @@
 //! Admission control and conservative size checks around the shared session parsers.
 use crate::session_manager::{self, content::SourceLocation, LoadedTranscript};
-use std::{
-    io::Read,
-    sync::{Arc, LazyLock},
-};
+use std::sync::{Arc, LazyLock};
 use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 
 pub const MAX_SOURCE_BYTES: u64 = 64 * 1024 * 1024;
@@ -34,39 +31,47 @@ where
 }
 
 pub fn load(provider: &str, path: &str) -> Result<LoadedTranscript, String> {
+    load_until(provider, path, || false)
+}
+
+pub fn load_until(
+    provider: &str,
+    path: &str,
+    cancelled: impl Fn() -> bool,
+) -> Result<LoadedTranscript, String> {
     let started = std::time::Instant::now();
     let source = session_manager::content::validate_source(provider, path)?;
     let fingerprint = session_manager::cache::source_fingerprint(&source)
         .map_err(|_| "E_SESSION_READ: 无法读取会话元数据".to_string())?;
-    let cached = session_manager::cache::global().get(
-        &(source.provider_id.clone(), source.raw.clone()),
-        fingerprint,
-    );
-    if let SourceLocation::Path { path, .. } = &source.location {
-        if fingerprint.len > MAX_SOURCE_BYTES {
-            return Err("E_SESSION_LIMIT: 会话源超过 64 MiB，请在 CLI 中查看".into());
-        }
-        if cached.is_none() && crate::codex_rollout_file::is_compressed(path) {
-            // Bound decompressed input too; do not allocate a decompressed String here.
-            let mut reader = crate::codex_rollout_file::open_reader(path)
-                .map_err(|_| "E_SESSION_READ: 无法读取压缩会话".to_string())?
-                .take(MAX_SOURCE_BYTES + 1);
-            let bytes = std::io::copy(&mut reader, &mut std::io::sink())
-                .map_err(|_| "E_SESSION_READ: 压缩会话读取失败".to_string())?;
-            if bytes > MAX_SOURCE_BYTES {
-                return Err("E_SESSION_LIMIT: 会话解压后超过 64 MiB，请在 CLI 中查看".into());
-            }
-        }
+    if matches!(&source.location, SourceLocation::Path { .. }) && fingerprint.len > MAX_SOURCE_BYTES
+    {
+        return Err("E_SESSION_LIMIT: 会话源超过 64 MiB，请在 CLI 中查看".into());
     }
-    // SQLite sources are bounded by concurrency and output, not the whole DB size.
-    // Parsers still load the complete transcript: these are not hard memory limits.
-    let loaded = match cached {
-        Some(transcript) => LoadedTranscript {
-            transcript,
-            cached: true,
-            parse_ms: started.elapsed().as_millis() as u64,
-        },
-        None => session_manager::load_transcript(provider, path)?,
+    let key = (source.provider_id.clone(), source.raw.clone());
+    let (transcript, cached) =
+        session_manager::cache::global().get_or_load(key, fingerprint, || {
+            if cancelled() {
+                return Err("E_CANCELLED".into());
+            }
+            let messages = match &source.location {
+                SourceLocation::Path { path, .. } if source.provider_id == "codex" => {
+                    session_manager::providers::codex::load_messages_bounded(
+                        path,
+                        MAX_SOURCE_BYTES,
+                        &cancelled,
+                    )?
+                }
+                _ => session_manager::load_messages(&source.provider_id, &source.load_path())?,
+            };
+            if cancelled() {
+                return Err("E_CANCELLED".into());
+            }
+            Ok(session_manager::cache::Transcript::new(messages))
+        })?;
+    let loaded = LoadedTranscript {
+        transcript,
+        cached,
+        parse_ms: started.elapsed().as_millis() as u64,
     };
     if loaded.transcript.approx_bytes > MAX_PAYLOAD_BYTES
         || loaded
@@ -87,8 +92,12 @@ pub fn load(provider: &str, path: &str) -> Result<LoadedTranscript, String> {
 pub fn load_index_messages(
     provider: &str,
     path: &str,
-) -> Result<Vec<session_manager::model::SessionMessage>, String> {
-    let _permit = acquire()?;
+) -> Result<session_manager::search::IndexRows, String> {
+    // This loader only runs on the dedicated index thread. Queue behind active
+    // readers without blocking a Tokio worker or dropping a source on E_BUSY.
+    let _permit = futures::executor::block_on(READS.acquire()).map_err(|_| "E_CANCELLED")?;
     let loaded = load(provider, path)?;
-    Ok(loaded.transcript.messages.clone())
+    Ok(session_manager::search::message_rows(
+        &loaded.transcript.messages,
+    ))
 }

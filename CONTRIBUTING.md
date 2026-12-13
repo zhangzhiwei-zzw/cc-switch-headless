@@ -95,7 +95,7 @@ pnpm test:web
 1. 从 main 创建分支；涉及新功能或行为改变时，先用 Issue 说明场景。
 2. 一个 PR 聚焦一个主题；注明是否影响桌面和 server 两种构建。
 3. 填写 PR 模板，给出复现/验证步骤；UI 改动附截图。
-4. 上游同步使用 merge；遵循 [同步流程](docs/syncing-upstream-zh.md)，保留本 fork 的 feature 门与发布策略。
+4. 使用 `pnpm upstream:check` 查看上游更新，`pnpm upstream:sync` 在干净的 main 上合并，`pnpm upstream:verify` 验证基线和跨端兼容性。上游同步使用 merge；遵循 [同步流程](docs/syncing-upstream-zh.md)，保留本 fork 的 feature 门与发布策略。
 
 提交信息使用 `fix(web): ...`、`feat(server): ...`、`docs(web): ...` 等形式。AI 辅助提交也须由提交者阅读并承担维护责任，不提交未经理解的批量改动。
 

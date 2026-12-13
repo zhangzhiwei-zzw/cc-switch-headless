@@ -256,6 +256,7 @@ describe("SessionManagerPage", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     vi.useRealTimers();
   });
 
@@ -478,6 +479,25 @@ describe("SessionManagerPage", () => {
       ),
     ).toEqual(["Σ", "Σ"]);
     searchSpy.mockRestore();
+  });
+
+  it("warns when the index finished with unreadable sources", async () => {
+    vi.spyOn(sessionsApi, "syncContentIndex").mockResolvedValue({
+      running: false,
+      processed: 4,
+      total: 4,
+      updated: 2,
+      unchanged: 1,
+      failed: 1,
+    });
+    renderPage("codex");
+    await screen.findByText("Alpha Session");
+    fireEvent.change(screen.getByRole("textbox", { name: "搜索会话" }), {
+      target: { value: "Alpha" },
+    });
+    expect(
+      await screen.findByText(/正文索引已更新 2 个，未变化 1 个，失败 1 个/),
+    ).toBeInTheDocument();
   });
 
   it("syncs the text index again when an unchanged list is refreshed", async () => {

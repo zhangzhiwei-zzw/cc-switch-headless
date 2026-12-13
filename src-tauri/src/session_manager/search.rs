@@ -83,12 +83,15 @@ pub struct ContentHit {
     pub match_count: usize,
 }
 
-/// 索引进度；`running` 为 false 时 `processed == total` 表示索引已是最新
+/// 索引进度；processed 包含未变化和失败的源
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexStatus {
     pub running: bool,
     pub processed: usize,
+    pub updated: usize,
+    pub unchanged: usize,
+    pub failed: usize,
     pub total: usize,
 }
 
@@ -1072,10 +1075,13 @@ pub fn start_sync<F>(on_status: F) -> IndexStatus
 where
     F: Fn(IndexStatus) + Send + 'static,
 {
-    start_sync_with_loader(on_status, super::load_messages)
+    start_sync_with_loader(on_status, |id, path| {
+        super::load_messages(id, path).map(|messages| message_rows(&messages))
+    })
 }
 
-type MessageLoader = fn(&str, &str) -> Result<Vec<SessionMessage>, String>;
+pub type IndexRows = Vec<(usize, String)>;
+type MessageLoader = fn(&str, &str) -> Result<IndexRows, String>;
 
 /// Runtime-specific readers can apply admission and size limits before indexing.
 pub fn start_sync_with_loader<F>(on_status: F, load: MessageLoader) -> IndexStatus
@@ -1122,8 +1128,8 @@ fn run_sync(on_status: &dyn Fn(IndexStatus), load: MessageLoader) {
     let total = sources.len();
     let mut status = IndexStatus {
         running: true,
-        processed: 0,
         total,
+        ..Default::default()
     };
     set_status(status, on_status);
 
@@ -1139,14 +1145,15 @@ fn run_sync(on_status: &dyn Fn(IndexStatus), load: MessageLoader) {
         log::warn!("清理会话正文索引失败: {e}");
     }
 
-    let mut changed = 0;
     let mut revisions = super::search_revision::SqliteRevisions::default();
     for (provider_id, source_path) in &sources {
         if !enabled() {
             break;
         }
-        if index_source(provider_id, source_path, &mut revisions, load) {
-            changed += 1;
+        match index_source(provider_id, source_path, &mut revisions, load) {
+            Ok(true) => status.updated += 1,
+            Ok(false) => status.unchanged += 1,
+            Err(_) => status.failed += 1,
         }
         status.processed += 1;
         if status.processed % PROGRESS_EVERY == 0 {
@@ -1154,7 +1161,7 @@ fn run_sync(on_status: &dyn Fn(IndexStatus), load: MessageLoader) {
         }
     }
 
-    let tidy = if should_compact(initially_empty, changed) {
+    let tidy = if should_compact(initially_empty, status.updated) {
         with_index(|index| index.compact())
     } else {
         with_index(|index| index.checkpoint())
@@ -1163,6 +1170,12 @@ fn run_sync(on_status: &dyn Fn(IndexStatus), load: MessageLoader) {
         log::warn!("整理会话正文索引失败: {e}");
     }
 
+    log::info!(
+        "session_index updated={} unchanged={} failed={}",
+        status.updated,
+        status.unchanged,
+        status.failed
+    );
     status.running = false;
     set_status(status, on_status);
 }
@@ -1178,23 +1191,17 @@ fn index_source(
     source_path: &str,
     revisions: &mut super::search_revision::SqliteRevisions,
     load: MessageLoader,
-) -> bool {
-    let Ok(source) = content::validate_source(provider_id, source_path) else {
-        return false;
-    };
+) -> Result<bool, String> {
+    let source = content::validate_source(provider_id, source_path)?;
     let fingerprint = match &source.location {
         content::SourceLocation::Sqlite { .. } => revisions.fingerprint(&source),
         _ => cache::source_fingerprint(&source)
             .map(StoredFingerprint::from)
             .map_err(|e| e.to_string()),
     };
-    let Ok(fingerprint) = fingerprint else {
-        return false;
-    };
-    let stored = with_index(|index| index.stored_fingerprint(provider_id, source_path))
-        .ok()
-        .flatten();
-    index_changed_source(
+    let fingerprint = fingerprint?;
+    let stored = with_index(|index| index.stored_fingerprint(provider_id, source_path))?;
+    index_rows(
         stored,
         fingerprint,
         || load(&source.provider_id, &source.load_path()),
@@ -1204,31 +1211,35 @@ fn index_source(
     )
 }
 
+// Only publish the new fingerprint after loading and replacing the rows succeeds.
+fn index_rows(
+    stored: Option<StoredFingerprint>,
+    fingerprint: StoredFingerprint,
+    load: impl FnOnce() -> Result<IndexRows, String>,
+    replace: impl FnOnce(&[(usize, String)]) -> Result<(), String>,
+) -> Result<bool, String> {
+    if stored == Some(fingerprint) {
+        return Ok(false);
+    }
+    let rows = load()?;
+    replace(&rows)?;
+    Ok(true)
+}
+
+#[cfg(test)]
 fn index_changed_source(
     stored: Option<StoredFingerprint>,
     fingerprint: StoredFingerprint,
     load: impl FnOnce() -> Result<Vec<SessionMessage>, String>,
     replace: impl FnOnce(&[(usize, String)]) -> Result<(), String>,
 ) -> bool {
-    if stored == Some(fingerprint) {
-        return false;
-    }
-    // 读取失败可能只是暂时的：保留旧索引和指纹，让下次同步重试。
-    let messages = match load() {
-        Ok(messages) => messages,
-        Err(e) => {
-            log::warn!("读取会话正文索引源失败: {e}");
-            return false;
-        }
-    };
-    let rows = message_rows(&messages);
-    match replace(&rows) {
-        Ok(()) => true,
-        Err(e) => {
-            log::warn!("写入会话正文索引失败: {e}");
-            false
-        }
-    }
+    index_rows(
+        stored,
+        fingerprint,
+        || load().map(|messages| message_rows(&messages)),
+        replace,
+    )
+    .unwrap_or(false)
 }
 
 #[cfg(test)]
@@ -1953,6 +1964,7 @@ mod tests {
             running: true,
             processed: 1,
             total: 2,
+            ..Default::default()
         });
         let enabled = AtomicBool::new(false);
 

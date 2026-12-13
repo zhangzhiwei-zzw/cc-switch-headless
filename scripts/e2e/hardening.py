@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory(prefix='cc-switch-hardening-') as temporary:
     (dist / 'large.js.gz').write_bytes(gzip.compress((dist / 'large.js').read_bytes()))
     (root / 'private.txt').write_text('OUTSIDE_ROOT')
     (dist / 'outside-link').symlink_to(root / 'private.txt')
-    (config / 'settings.json').write_text(json.dumps({'sessionAutoSyncEnabled': False}))
+    (config / 'settings.json').write_text(json.dumps({'sessionAutoSyncEnabled': False, 'sessionContentSearchEnabled': True}))
     session_id = '11111111-2222-3333-4444-555555555555'
     project = home / '.claude/projects/audit'; project.mkdir(parents=True)
     session = project / (session_id + '.jsonl')
@@ -103,6 +103,50 @@ with tempfile.TemporaryDirectory(prefix='cc-switch-hardening-') as temporary:
             check(status == 200 and chunks[0]['type']=='header' and chunks[-1]['type']=='done', 'NDJSON transcript has header and completion')
             batches=[chunk for chunk in chunks if chunk['type']=='messages']
             check(len(batches)>1 and sum(len(chunk['messages']) for chunk in batches)==250, 'large transcript delivered in multiple batches')
+            # Restrict receive windows to keep both response slots busy even on loopback.
+            large = project / '33333333-2222-3333-4444-555555555555.jsonl'
+            record = json.loads(session.read_text().splitlines()[0])
+            record['sessionId'] = large.stem
+            record['message']['content'] = 'sample ' * 500
+            large.write_text((json.dumps(record) + '\n') * 1800)
+            stalled = []
+            try:
+                for _ in range(2):
+                    conn = http.client.HTTPConnection('127.0.0.1', port, timeout=15)
+                    conn.connect()
+                    conn.sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+                    conn.request('POST', '/api/session-transcript',
+                                 json.dumps({'providerId':'claude','sourcePath':str(large)}),
+                                 {'Content-Type':'application/json','Authorization':'Bearer '+token})
+                    response = conn.getresponse()
+                    stalled.append((conn, response))
+                    check(json.loads(response.readline())['type'] == 'header', 'slow reader occupies a slot')
+                status,_,body=request('POST','/api/session-transcript',{'providerId':'claude','sourcePath':str(session)},token)
+                check(status == 429 and json.loads(body)['code'] == 'E_BUSY', 'foreground overload is explicit')
+                large.unlink()
+                check(invoke('sync_session_index')['ok'], 'background index starts while busy')
+                def search_fixture():
+                    return invoke('search_session_content', {'query':'fixture 248', 'providerIds':['claude']})['data']
+                for _ in range(100):
+                    progress = search_fixture()['status']
+                    if progress['total']: break
+                    time.sleep(.05)
+                check(progress['running'] and not progress['failed'], 'index waits without skipping busy source')
+            finally:
+                for conn, response in stalled:
+                    response.close()
+                    conn.close()
+            for _ in range(100):
+                indexed = search_fixture()
+                if not indexed['status']['running']: break
+                time.sleep(.05)
+            check(indexed['hits'] and indexed['status']['updated'] == 1 and not indexed['status']['failed'],
+                  'queued session becomes searchable on first sync')
+            oversized = project / '22222222-2222-3333-4444-555555555555.jsonl'
+            with oversized.open('wb') as file:
+                file.truncate(64 * 1024 * 1024 + 1)
+            status,_,body=request('POST','/api/session-transcript',{'providerId':'claude','sourcePath':str(oversized)},token)
+            check(status == 200 and json.loads(body)['code'] == 'E_SESSION_LIMIT', 'oversized sessions return a terminal error')
             stream=http.client.HTTPConnection('127.0.0.1',port,timeout=5)
             stream.request('GET','/api/events',headers={'Authorization':'Bearer '+token})
             response=stream.getresponse()

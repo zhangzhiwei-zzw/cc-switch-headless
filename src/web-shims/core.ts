@@ -7,6 +7,7 @@
 // 服务端分发表见 `src-tauri/src/web/routes.rs`。
 
 import i18n from "i18next";
+import type { TranscriptChunk } from "@/types";
 import { webFetch } from "@/lib/webConnection";
 import {
   parseInvokeResponse,
@@ -30,13 +31,23 @@ export function serverEnv(): Promise<ServerEnv> {
     .then(async (response) => {
       if (!response.ok) throw new Error(String(response.status));
       const raw = (await response.json()) as Record<string, unknown>;
+      if (
+        typeof raw.version !== "string" ||
+        !raw.version ||
+        typeof raw.configDir !== "string" ||
+        !raw.configDir
+      )
+        throw new Error("Invalid server environment");
       return {
-        version: typeof raw.version === "string" ? raw.version : "",
+        version: raw.version,
         homeDir: typeof raw.homeDir === "string" ? raw.homeDir : null,
-        configDir: typeof raw.configDir === "string" ? raw.configDir : null,
+        configDir: raw.configDir,
       };
     })
-    .catch(() => ({ version: "", homeDir: null, configDir: null }));
+    .catch(() => {
+      envPromise = null;
+      return { version: "", homeDir: null, configDir: null };
+    });
   return envPromise;
 }
 
@@ -156,6 +167,12 @@ async function streamSessionMessages(args: InvokeArgs): Promise<void> {
   const sourcePath =
     typeof args?.sourcePath === "string" ? args.sourcePath : "";
 
+  const signal = args?.signal as AbortSignal | undefined;
+  const controller = new AbortController();
+  const cancel = () => controller.abort(signal?.reason);
+  if (signal?.aborted) cancel();
+  else signal?.addEventListener("abort", cancel, { once: true });
+  const timeout = setTimeout(() => controller.abort(), 120_000);
   let requestId: string | null = null;
   try {
     const response = await webFetch(
@@ -164,7 +181,7 @@ async function streamSessionMessages(args: InvokeArgs): Promise<void> {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ providerId, sourcePath }),
-        signal: AbortSignal.timeout(120_000),
+        signal: controller.signal,
       },
       0,
     );
@@ -178,6 +195,13 @@ async function streamSessionMessages(args: InvokeArgs): Promise<void> {
       .getReader();
     let pending = "";
     let done = false;
+    // Batch adjacent messages within one network read, preserving offsets and
+    // flushing before control frames. Never delay the first visible read.
+    let batch: Extract<TranscriptChunk, { type: "messages" }> | undefined;
+    const flush = () => {
+      if (batch) channel?.onmessage?.(batch);
+      batch = undefined;
+    };
     try {
       while (true) {
         const result = await reader.read();
@@ -188,11 +212,26 @@ async function streamSessionMessages(args: InvokeArgs): Promise<void> {
           const line = pending.slice(0, newline);
           pending = pending.slice(newline + 1);
           if (!line.trim()) continue;
-          const chunk = JSON.parse(line) as { type: string; message?: string };
+          const chunk = JSON.parse(line) as TranscriptChunk;
+          if (chunk.type === "messages") {
+            if (
+              batch &&
+              batch.start + batch.messages.length === chunk.start &&
+              batch.messages.length < 1000
+            ) {
+              batch.messages.push(...chunk.messages);
+            } else {
+              flush();
+              batch = chunk;
+            }
+            continue;
+          }
+          flush();
           if (chunk.type === "error") throw new Error(chunk.message);
           channel?.onmessage?.(chunk);
           if (chunk.type === "done") done = true;
         }
+        flush();
       }
       if (!done) throw new Error("会话传输中断，请重试");
     } finally {
@@ -200,9 +239,13 @@ async function streamSessionMessages(args: InvokeArgs): Promise<void> {
       reader.releaseLock();
     }
   } catch (error) {
-    const message = `${String(error)}${requestId ? ` [request ${requestId}]` : ""}`;
+    if (signal?.aborted) throw signal.reason;
+    const message = `${controller.signal.aborted ? "TimeoutError" : String(error)}${requestId ? ` [request ${requestId}]` : ""}`;
     channel?.onmessage?.({ type: "error", message });
     throw message;
+  } finally {
+    clearTimeout(timeout);
+    signal?.removeEventListener("abort", cancel);
   }
 }
 

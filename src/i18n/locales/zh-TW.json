@@ -1614,6 +1614,7 @@
     "emptySearchContent": "沒有工作階段的標題、目錄或訊息內文包含「{{query}}」",
     "contentSearchToggle": "搜尋訊息內文",
     "contentSearchToggleFailed": "無法變更內文搜尋設定：{{error}}",
+    "contentIndexIncomplete": "內文索引已更新 {{updated}} 個，未變更 {{unchanged}} 個，失敗 {{failed}} 個。搜尋結果可能不完整。",
     "contentIndexing": "正在建立內文索引（{{processed}}/{{total}}），內文結果可能尚不完整",
     "contentSearchFailed": "內文搜尋失敗，目前只能依標題、目錄與首末訊息搜尋",
     "contentHitPrefix": "內文：",

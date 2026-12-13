@@ -24,7 +24,7 @@
 | DeepSeek Harness | 多供应商共存 | 不提供 | 支持 | 支持 | 支持 |
 | GitHub Copilot CLI | 官方模型配置、BYOK 多供应商共存 | 不提供 | 支持 | 支持 | 支持 |
 | WorkBuddy | 自定义模型多供应商共存 | 不提供 | 支持 | 支持 | 支持 |
-| CodeBuddy | 自定义供应商；累加管理 | 不提供 | 支持 | 支持 | 支持 |
+| CodeBuddy CLI | 自定义供应商；累加管理 | 不提供 | 支持 | 支持 | 支持 |
 | Qoder CLI | 自定义供应商；累加管理，可设置默认模型 | 不提供 | 支持 | 支持 | 支持 |
 | ZCode | 累加管理；支持从现有配置导入 | 不提供 | 支持 | 支持 | 支持 |
 
@@ -52,7 +52,7 @@ MCP 与 Skills 的勾选会写入服务器上对应 CLI 的原生配置或目录
 | DeepSeek Harness | 支持 | 不提供 | 会话日志 |
 | GitHub Copilot CLI | 支持 | 不提供 | 会话日志 |
 | WorkBuddy | 支持 | 不提供 | 会话日志 |
-| CodeBuddy | 支持 | 不提供 | 导入 CLI 会话用量 |
+| CodeBuddy CLI | 支持 | 不提供 | 导入 CLI 会话用量 |
 | Qoder CLI | 支持 | 不提供 | 导入 CLI 会话用量 |
 | ZCode | 支持 | 不提供 | 导入 CLI 会话用量 |
 
@@ -78,7 +78,7 @@ Kimi、MiniMax Code 和 Antigravity 的会话须在各自 CLI 中删除，以维
 - **DeepSeek Harness**：管理服务端 DSH_HOME（默认 ~/.dsh）；供应商与 MCP 同步到 web、desktop 以及已初始化的 headless/acp profile。支持 Skills、AGENTS.md、会话阅读和用量导入；默认模型、登录、sdk profile 和会话删除由 DSH 原生界面管理。
 - **GitHub Copilot CLI**：管理服务器 ~/.copilot/providers.json、MCP、Skills 和提示词；官方登录由服务器 Copilot CLI 管理。Web 不提供托管账号登录、账号绑定与额度查询。
 - **WorkBuddy**：管理服务器 WorkBuddy 模型配置、MCP、Skills 和提示词，支持会话阅读；官方账号收录、切换、额度与应用启动仅在桌面版提供。
-- **CodeBuddy**：官方账号切换与额度查询仅桌面支持。
+- **CodeBuddy CLI**：官方账号切换与额度查询仅桌面支持。
 - **Qoder CLI**：支持国际版和国内版；官方账号管理仅桌面支持。
 - **ZCode**：在 ZCode 中删除会话，以保持历史与用量一致。
 

@@ -1954,11 +1954,10 @@ fn get_session_messages(_context: Arc<Context>, args: Value) -> HandlerFuture {
         } = parse(args)?;
 
         super::sessions::run(move || {
-            super::sessions::load(&provider_id, &source_path)
-                .map(|loaded| loaded.transcript.messages.clone())
+            let loaded = super::sessions::load(&provider_id, &source_path)?;
+            serializable(&loaded.transcript.messages)
         })
         .await
-        .and_then(serializable)
     })
 }
 
@@ -1981,9 +1980,9 @@ fn web_session_transcript(_context: Arc<Context>, args: Value) -> HandlerFuture 
 
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
-        struct Payload {
-            messages: Vec<crate::session_manager::SessionMessage>,
-            turns: Vec<crate::session_manager::model::TurnIndex>,
+        struct Payload<'a> {
+            messages: &'a [crate::session_manager::SessionMessage],
+            turns: &'a [crate::session_manager::model::TurnIndex],
             approx_bytes: u64,
             cached: bool,
             parse_ms: u64,
@@ -1991,16 +1990,15 @@ fn web_session_transcript(_context: Arc<Context>, args: Value) -> HandlerFuture 
 
         super::sessions::run(move || {
             let loaded = super::sessions::load(&provider_id, &source_path)?;
-            Ok(Payload {
-                messages: loaded.transcript.messages.clone(),
-                turns: loaded.transcript.turns.clone(),
+            serializable(Payload {
+                messages: &loaded.transcript.messages,
+                turns: &loaded.transcript.turns,
                 approx_bytes: loaded.transcript.approx_bytes as u64,
                 cached: loaded.cached,
                 parse_ms: loaded.parse_ms,
             })
         })
         .await
-        .and_then(serializable)
     })
 }
 

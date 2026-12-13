@@ -208,12 +208,27 @@ pub struct BlockContent {
 pub fn paginate(full: &str, offset: Option<u32>, limit: Option<u32>) -> BlockContent {
     let offset = offset.unwrap_or(0) as usize;
     let limit = limit.unwrap_or(MAX_PAGE_CHARS).clamp(1, MAX_PAGE_CHARS) as usize;
-    let total = full.chars().count();
-    let text: String = full.chars().skip(offset).take(limit).collect();
     let end = offset.saturating_add(limit);
+    // ASCII tool output can be sliced directly. For UTF-8, traverse the prefix
+    // only once and reuse the byte boundaries instead of rebuilding characters.
+    let (text, total) = if full.is_ascii() {
+        (
+            &full[offset.min(full.len())..end.min(full.len())],
+            full.len(),
+        )
+    } else {
+        let mut chars = full.char_indices();
+        match chars.nth(offset) {
+            Some((start, _)) => match chars.nth(limit - 1) {
+                Some((stop, _)) => (&full[start..stop], end + 1 + chars.count()),
+                None => (&full[start..], offset + full[start..].chars().count()),
+            },
+            None => ("", full.chars().count()),
+        }
+    };
     let truncated = end < total;
     BlockContent {
-        text,
+        text: text.to_owned(),
         total_len: total.min(u32::MAX as usize) as u32,
         truncated,
         next_offset: truncated.then(|| end.min(u32::MAX as usize) as u32),
@@ -1401,6 +1416,19 @@ mod tests {
 
     #[test]
     fn paginate_counts_chars() {
+        for full in ["", "abcdef", "中文🙂a"] {
+            for offset in 0..9 {
+                let page = paginate(full, Some(offset), Some(2));
+                assert_eq!(
+                    page.text,
+                    full.chars()
+                        .skip(offset as usize)
+                        .take(2)
+                        .collect::<String>()
+                );
+                assert_eq!(page.total_len as usize, full.chars().count());
+            }
+        }
         let page = paginate("你好世界abc", Some(2), Some(3));
         assert_eq!(page.text, "世界a");
         assert_eq!(page.total_len, 7);
