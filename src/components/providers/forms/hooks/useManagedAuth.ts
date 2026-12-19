@@ -12,7 +12,6 @@ import { copyText } from "@/lib/clipboard";
 import {
   agyAuthStatusQuery,
   invalidateAgyLoginCaches,
-  invalidateAgyQuotaCaches,
   invalidateManagedAuthQuotaCaches,
   subscriptionKeys,
   syncAgyLoginOnWindowFocus,
@@ -280,23 +279,15 @@ export function useManagedAuth(
             const created = !previousIds.has(newAccount.id);
             setLastCompletedLogin({ account: newAccount, created });
             setPollingState("success");
-            const refreshedStatus = await refetchStatus();
-            await queryClient.invalidateQueries({ queryKey });
             if (authProvider === "agy_oauth") {
-              await invalidateAgyLoginCaches(queryClient);
+              await invalidateAgyLoginCaches(queryClient, {
+                awaitQuota: false,
+              });
+            } else {
+              await queryClient.invalidateQueries({ queryKey });
             }
             await invalidateAppProviders();
             if (completionGeneration !== flowGenerationRef.current) return;
-            if (authProvider === "agy_oauth") {
-              const nextStatus =
-                refreshedStatus.data ??
-                queryClient.getQueryData<ManagedAuthStatus>(queryKey);
-              await invalidateAgyQuotaCaches(
-                queryClient,
-                nextStatus?.default_account_id ?? null,
-              );
-              if (completionGeneration !== flowGenerationRef.current) return;
-            }
             onLoginCompleteRef.current?.(newAccount);
             setPollingState("idle");
             setDeviceCode(null);

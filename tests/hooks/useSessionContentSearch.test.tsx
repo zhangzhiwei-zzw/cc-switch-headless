@@ -8,6 +8,19 @@ import { sessionsApi } from "@/lib/api/sessions";
 import type { SessionContentSearchResult, SessionMeta } from "@/types";
 import { createTestQueryClient } from "../utils/testQueryClient";
 
+const indexEvents = vi.hoisted(() => ({
+  listen: vi.fn(
+    async (
+      _name: string,
+      _notify: (event: {
+        payload: SessionContentSearchResult["status"];
+      }) => void,
+    ) =>
+      () => {},
+  ),
+}));
+vi.mock("@tauri-apps/api/event", () => indexEvents);
+
 vi.mock("@/lib/api/sessions", () => ({
   sessionsApi: {
     list: vi.fn(),
@@ -298,6 +311,17 @@ describe("useSessionContentSearch cancellation", () => {
     );
     return { ...hook, requests };
   }
+
+  it("restarts a pending first search when indexing finishes", async () => {
+    const { requests, unmount } = renderCancellableSearch();
+    const [name, notify] = indexEvents.listen.mock.lastCall!;
+    expect(name).toBe("session-index-status");
+    await act(async () => notify({ payload: emptyResult.status }));
+    await waitFor(() => expect(requests).toHaveLength(2));
+    expect(requests[0].signal.aborted).toBe(true);
+    expect(requests[1].signal.aborted).toBe(false);
+    unmount();
+  });
 
   it("aborts on input changes before debounce and ignores an obsolete failure", async () => {
     const { requests, rerender, result, unmount } = renderCancellableSearch();

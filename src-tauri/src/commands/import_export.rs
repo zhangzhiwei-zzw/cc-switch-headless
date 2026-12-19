@@ -107,7 +107,7 @@ pub async fn list_db_backups() -> Result<Vec<BackupEntry>, String> {
 pub async fn restore_db_backup(
     state: State<'_, AppState>,
     filename: String,
-) -> Result<String, String> {
+) -> Result<Value, String> {
     crate::services::import_export::restore_backup(state.inner(), &filename).await
 }
 

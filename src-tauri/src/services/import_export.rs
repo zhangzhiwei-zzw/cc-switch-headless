@@ -90,8 +90,8 @@ pub async fn create_backup(state: &AppState) -> Result<String, String> {
     .map_err(|e: AppError| e.to_string())
 }
 
-/// 从备份文件恢复数据库，返回备份里记录的 id。
-pub async fn restore_backup(state: &AppState, filename: &str) -> Result<String, String> {
+/// 从备份文件恢复数据库，返回备份 id 和同步警告。
+pub async fn restore_backup(state: &AppState, filename: &str) -> Result<Value, String> {
     let app_state = state.clone();
     let db = app_state.db.clone();
     let filename = filename.to_string();
@@ -103,11 +103,10 @@ pub async fn restore_backup(state: &AppState, filename: &str) -> Result<String, 
                 db.restore_from_backup(&filename)?
             };
             let warning = post_sync_warning_from_result(Ok(run_post_import_sync(&app_state)));
-            if let Some(message) = warning {
-                // 这个命令只返回恢复的文件名，投影不完整只记日志
+            if let Some(message) = &warning {
                 log::warn!("[Restore] post-import sync warning: {message}");
             }
-            Ok::<_, AppError>(restored)
+            Ok::<_, AppError>(serde_json::json!({ "backupId": restored, "warning": warning }))
         })
     })
     .await

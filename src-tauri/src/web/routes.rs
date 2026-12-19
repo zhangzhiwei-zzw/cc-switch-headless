@@ -1819,8 +1819,7 @@ fn restore_db_backup(context: Arc<Context>, args: Value) -> HandlerFuture {
         }
         let Args { filename } = parse(args)?;
         let state = context.require_state()?;
-        let restored = crate::services::import_export::restore_backup(&state, &filename).await?;
-        Ok(Value::String(restored))
+        crate::services::import_export::restore_backup(&state, &filename).await
     })
 }
 

@@ -120,15 +120,6 @@ const kimiModels = (): PiPresetModel[] => [
     }),
     compat: { ...KIMI_K3_COMPAT },
   },
-  piModel("moonshotai/kimi-k2.7-code", {
-    id: "kimi-k2.7-code",
-    thinkingProfile: "offUnsupported",
-  }),
-  piModel("moonshotai/kimi-k2.7-code-highspeed", {
-    id: "kimi-k2.7-code-highspeed",
-    thinkingProfile: "offUnsupported",
-  }),
-  piModel("moonshotai/kimi-k2.6", { id: "kimi-k2.6" }),
 ];
 
 const kimiForCodingModels = (): PiPresetModel[] => [
@@ -277,7 +268,7 @@ const streamLakeModels = (): PiPresetModel[] => [
   }),
 ];
 
-const miniMaxModels = (): PiPresetModel[] => [
+const miniMaxPaygModels = (): PiPresetModel[] => [
   piModel("minimax/minimax-m4", {
     id: "MiniMax-M4",
     thinkingProfile: "minimaxM31",
@@ -286,6 +277,14 @@ const miniMaxModels = (): PiPresetModel[] => [
     id: "MiniMax-M3.1-Flash",
     maxTokens: 131072,
     thinkingProfile: "minimaxM31",
+  }),
+];
+
+const miniMaxPlanModels = (): PiPresetModel[] => [
+  ...miniMaxPaygModels(),
+  piModel("minimax/deepseek-flash", {
+    id: "DeepSeek-Flash",
+    maxTokens: 393216,
   }),
 ];
 
@@ -557,6 +556,33 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
     isPartner: true,
     partnerPromotionKey: "runapi",
     icon: "runapi",
+  },
+  {
+    name: "ModelGo",
+    providerKey: "cc-switch-modelgo",
+    websiteUrl: "https://modelgo.ai",
+    apiKeyUrl:
+      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    // 文档 modelgo.ai/docs/agents：OpenAI 兼容入口 /v1，走 Chat Completions；型号见
+    // modelgo.ai/models（2026-12-16），未用真 Key 验证。窗口按中转口径封顶 272K
+    settingsConfig: {
+      name: "ModelGo",
+      baseUrl: "https://api.modelgo.ai/v1",
+      api: "openai-completions",
+      apiKey: "",
+      models: [
+        piModel("openai/gpt-6.2-sol", { id: "gpt-6.2-sol" }),
+        piModel("openai/gpt-6-astra", { id: "gpt-6-astra" }),
+        piModel("deepseek/deepseek-flash", {
+          id: "deepseek-flash",
+          thinkingProfile: "deepseekV4",
+        }),
+      ],
+    },
+    category: "aggregator",
+    isPartner: true,
+    partnerPromotionKey: "modelgo",
+    icon: "modelgo",
   },
   {
     name: "OpenModel",
@@ -1213,8 +1239,6 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
       models: fennoAiModels(),
     },
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "rightcode",
     icon: "rc",
     iconColor: "#E96B2C",
   },
@@ -1267,8 +1291,6 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
       models: aiCodeMirrorModels(),
     },
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "dmxapi",
     icon: "dmxapi",
   },
   {
@@ -1728,9 +1750,20 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
       api: "openai-completions",
       apiKey: "",
       models: [
-        piModel("longcat/longcat-2.0", {
-          id: "LongCat-2.0",
-        }),
+        {
+          ...piModel("longcat/longcat-2.5", {
+            id: "LongCat-2.5",
+            thinkingProfile: "offHighOnly",
+          }),
+          // LongCat supports a thinking.type toggle, not reasoning_effort.
+          compat: {
+            ...OPENAI_COMPLETIONS_COMPAT,
+            thinkingFormat: "deepseek",
+            supportsReasoningEffort: false,
+            supportsStrictMode: false,
+            supportsLongCacheRetention: false,
+          },
+        },
       ],
     },
     category: "cn_official",
@@ -1760,6 +1793,7 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
   {
     name: "MiniMax",
     family: "minimax",
+    planKey: "tokenPlan",
     regionKey: "cn",
     providerKey: "cc-switch-mini-max",
     websiteUrl: "https://platform.minimax.cn",
@@ -1769,7 +1803,7 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
       baseUrl: "https://api.minimax.cn/v1",
       api: "openai-completions",
       apiKey: "",
-      models: miniMaxModels(),
+      models: miniMaxPlanModels(),
     },
     category: "cn_official",
     theme: {
@@ -1782,6 +1816,7 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
   {
     name: "MiniMax en",
     family: "minimax",
+    planKey: "tokenPlan",
     regionKey: "intl",
     providerKey: "cc-switch-mini-max-en",
     websiteUrl: "https://platform.minimax.io",
@@ -1791,7 +1826,55 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
       baseUrl: "https://api.minimax.io/v1",
       api: "openai-completions",
       apiKey: "",
-      models: miniMaxModels(),
+      models: miniMaxPlanModels(),
+    },
+    category: "cn_official",
+    theme: {
+      backgroundColor: "#f64551",
+      textColor: "#FFFFFF",
+    },
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+  },
+  {
+    name: "MiniMax Pay-as-you-go",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "cn",
+    providerKey: "cc-switch-mini-max-payg",
+    websiteUrl: "https://platform.minimax.cn",
+    apiKeyUrl:
+      "https://platform.minimax.cn/user-center/basic-information/interface-key",
+    settingsConfig: {
+      name: "MiniMax Pay-as-you-go",
+      baseUrl: "https://api.minimax.cn/v1",
+      api: "openai-completions",
+      apiKey: "",
+      models: miniMaxPaygModels(),
+    },
+    category: "cn_official",
+    theme: {
+      backgroundColor: "#f64551",
+      textColor: "#FFFFFF",
+    },
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+  },
+  {
+    name: "MiniMax Pay-as-you-go en",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "intl",
+    providerKey: "cc-switch-mini-max-en-payg",
+    websiteUrl: "https://platform.minimax.io",
+    apiKeyUrl:
+      "https://platform.minimax.io/user-center/basic-information/interface-key",
+    settingsConfig: {
+      name: "MiniMax Pay-as-you-go en",
+      baseUrl: "https://api.minimax.io/v1",
+      api: "openai-completions",
+      apiKey: "",
+      models: miniMaxPaygModels(),
     },
     category: "cn_official",
     theme: {
@@ -3310,6 +3393,43 @@ const piProviderPresetDefinitions: PiProviderPreset[] = [
     },
     category: "aggregator",
     icon: "aicoming",
+  },
+  {
+    name: "OpenKodo",
+    providerKey: "cc-switch-openkodo",
+    websiteUrl: "https://openkodo.ai",
+    apiKeyUrl: "https://openkodo.ai/dashboard/keys",
+    // 文档 openkodo.ai/docs/api：Chat Completions 走 /v1。只列 Lite 起每档套餐都含的
+    // 型号，窗口与最大输出取 api.openkodo.ai/api/public/models（2026-12-16），Lite 真 Key 实测通过（2026-12-16）
+    // 档位同该接口的 reasoning_efforts；thinking 字段按文档会原样转给上游
+    settingsConfig: {
+      name: "OpenKodo",
+      baseUrl: "https://api.openkodo.ai/v1",
+      api: "openai-completions",
+      apiKey: "",
+      models: [
+        {
+          ...piModel("deepseek/deepseek-flash", {
+            id: "deepseek-v4.1-flash-1214",
+            maxTokens: 65_536,
+            thinkingProfile: "deepseekV4",
+          }),
+          compat: { ...DEEPSEEK_THINKING_COMPAT },
+        },
+        piModel("zai/glm-5.3", {
+          id: "glm-5.3",
+          contextWindow: 1_000_000,
+          thinkingProfile: "lowMediumHighOnly",
+        }),
+        piModel("zai/glm-5.3-flash", {
+          id: "glm-5.3-flash",
+          contextWindow: 1_000_000,
+          thinkingProfile: "lowMediumHighOnly",
+        }),
+      ],
+    },
+    category: "third_party",
+    icon: "openkodo",
   },
 ];
 

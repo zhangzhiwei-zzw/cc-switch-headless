@@ -69,10 +69,26 @@ pub(crate) fn save_from_editor(
     provider: Provider,
     editor: Option<EditorSave>,
 ) -> Result<bool, AppError> {
-    save_with_account_manager(state, Some(accounts), provider, editor)
+    let third_party = !is_official(&provider);
+    let saved = save_with_account_manager(state, Some(accounts), provider, editor)?;
+    if third_party {
+        // 第三方卡在用时 agy 登不了 Google：先备好回官方的那张卡（#10539）。补卡失败不影响这次保存。
+        let local: Vec<String> = crate::host::block_on(accounts.list())
+            .into_iter()
+            .map(|account| account.id)
+            .collect();
+        let _guard = lock_native_provider_operations(state, &AppType::Agy);
+        if let Err(error) =
+            super::official_account_cards::ensure_agy_native_login_card(&state.db, |id| {
+                local.iter().any(|local| local == id)
+            })
+        {
+            log::warn!("[AgyDirect] 补本机登录官方卡失败: {error}");
+        }
+    }
+    Ok(saved)
 }
 
-// Web can edit and project gateway configuration without switching CLI accounts.
 pub(crate) fn save_with_account_manager(
     state: &AppState,
     accounts: Option<&AgyAccountManager>,

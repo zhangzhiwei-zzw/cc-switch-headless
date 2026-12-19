@@ -70,6 +70,27 @@ test("runtime capabilities satisfy every advertised feature and app", async ({
   }
 });
 
+test("pricing sync ignores stale catalog results and returns the applied count", async ({
+  request,
+}) => {
+  const record = async (expectedSource: string) => {
+    const response = await request.post(`${second.url}/api/invoke`, {
+      headers: { Authorization: `Bearer ${second.token}` },
+      data: {
+        cmd: "record_models_dev_sync_result",
+        args: {
+          expectedSource,
+          force: true,
+          result: { status: "success", syncedAt: Date.now(), entries: [] },
+        },
+      },
+    });
+    return response.json();
+  };
+  expect(await record("modelinfo.dev")).toMatchObject({ ok: true, data: null });
+  expect(await record("models.dev")).toMatchObject({ ok: true, data: 0 });
+});
+
 test("Pi provider page can read native state", async ({ page }) => {
   await login(page);
   const state = page.waitForResponse(
@@ -225,7 +246,7 @@ test("all application pages avoid unsupported commands and hide unavailable acti
     "Hermes",
     "Pi",
     "MiniMax Code",
-    "Copilot CLI",
+    "GitHub Copilot CLI",
     "WorkBuddy",
     "Antigravity",
   ]) {

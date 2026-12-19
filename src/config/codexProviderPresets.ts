@@ -183,28 +183,46 @@ const streamLakeModels = (): CodexCatalogModel[] =>
     },
   ]);
 
-const miniMaxModels = (): CodexCatalogModel[] =>
+const miniMaxPaygModelEntries = [
+  {
+    model: "MiniMax-M4",
+    displayName: "MiniMax-M4",
+    contextWindow: 1000000,
+    reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
+    defaultReasoningLevel: "max",
+    supportsParallelToolCalls: true,
+    inputModalities: ["text", "image"],
+    baseInstructions:
+      "You are Codex, a coding agent based on MiniMax-M4. You and the user share the same workspace and collaborate to achieve the user's goals.",
+  },
+  {
+    model: "MiniMax-M3.1-Flash",
+    displayName: "MiniMax-M3.1-Flash",
+    contextWindow: 1000000,
+    reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
+    supportsParallelToolCalls: true,
+    inputModalities: ["text", "image"],
+    baseInstructions:
+      "You are Codex, a coding agent based on MiniMax-M3.1-Flash. You and the user share the same workspace and collaborate to achieve the user's goals.",
+  },
+];
+
+const miniMaxPaygModels = (): CodexCatalogModel[] =>
+  modelCatalog(miniMaxPaygModelEntries);
+
+const miniMaxPlanModels = (): CodexCatalogModel[] =>
   modelCatalog([
+    ...miniMaxPaygModelEntries,
     {
-      model: "MiniMax-M4",
-      displayName: "MiniMax-M4",
+      model: "DeepSeek-Flash",
+      displayName: "DeepSeek-Flash",
       contextWindow: 1000000,
-      reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
+      reasoningLevels: ["none", "low", "medium", "high", "xhigh", "max"],
       defaultReasoningLevel: "max",
       supportsParallelToolCalls: true,
       inputModalities: ["text", "image"],
       baseInstructions:
-        "You are Codex, a coding agent based on MiniMax-M4. You and the user share the same workspace and collaborate to achieve the user's goals.",
-    },
-    {
-      model: "MiniMax-M3.1-Flash",
-      displayName: "MiniMax-M3.1-Flash",
-      contextWindow: 1000000,
-      reasoningLevels: ["low", "medium", "high", "xhigh", "max"],
-      supportsParallelToolCalls: true,
-      inputModalities: ["text", "image"],
-      baseInstructions:
-        "You are Codex, a coding agent based on MiniMax-M3.1-Flash. You and the user share the same workspace and collaborate to achieve the user's goals.",
+        "You are Codex, a coding agent based on DeepSeek-Flash. You and the user share the same workspace and collaborate to achieve the user's goals.",
     },
   ]);
 
@@ -296,7 +314,7 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     config: generateThirdPartyConfig(
       "kimi",
       "https://api.moonshot.cn/v1",
-      "kimi-k3",
+      "kimi-k3.1-pro",
     ),
     endpointCandidates: ["https://api.moonshot.cn/v1"],
     // 原生 Responses 直连（不需要本地路由接管）：官方 Codex 接入文档
@@ -308,39 +326,41 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     // auto、支持 prompt_cache_key，usage 带 cached_tokens）。2026-09-09 真
     // Key 探针：Codex 0.153.4 的全量请求形态（include
     // reasoning.encrypted_content + reasoning.summary + text.verbosity）与
-    // 流式事件序列均 200；kimi-k2.7-code 亦 200——文档只列 kimi-k3，属未文
-    // 档化能力，厂商若收回从 catalog 删行即可。存量 openai_chat 卡片的
+    // 流式事件序列均 200（当时测的是 kimi-k3）。存量 openai_chat 卡片的
     // thinking/reasoning_effort 注入来自卡片自身 meta.codexChatReasoning
     //（预设已不再携带），那条路径的 Kimi 400 仍首查该注入
     apiFormat: "openai_responses",
     modelCatalog: modelCatalog([
-      // 首行 = 默认模型（catalog[0] 须与 config.toml 的 model 一致）：
-      // kimi-k3 是官方 Codex 文档与 Responses OpenAPI 唯一列出的模型
-      //（Jason 2026-09-10 拍板，推翻 07-17「k3 排在 k2.7-code 之后」的旧序）。
-      // 档位照抄官方参数文档（2026-08-15 盘点，2026-09-09 复核）：k3 不可关
-      // 思考、reasoning.effort 三档官方默认 max；k2.7-code 始终思考、官方标注
-      // 不支持 reasoning_effort → 单档 high（防模板假差异档，LongCat 先例）。
-      // 两模型都关不掉思考，none 一律不列。k3 不声明 default：native 模板
-      // 默认 high ∈ 子集 → 后端保留 high，与本预设 config.toml 顶层
-      // model_reasoning_effort = "high"（实际下发值）一致；catalog 默认只
-      // 标记 Codex /model 选择器，声明 max 会展示一个实际不下发的默认值。
-      // supportsParallelToolCalls 两行填 true：Kimi Code 官方 catalog 对同一
-      // K3 明写 true，且探针里两端点都把 parallel_tool_calls 回显为 true；
-      // 不填会让 Codex ≤0.148 用户从 ProxyChat 模板的 true 退化成 native
+      // 首行 = 默认模型（catalog[0] 须与 config.toml 的 model 一致）。
+      // 2026-12-17 核对官方文档：Codex 接入教程改用 kimi-k3.1-pro，Responses
+      // 接口支持的就是下面三个；K2 系列 2026-12 月底下线，已删。
+      // 三个模型都关不掉思考，档位 low/high/max，none 不列。不声明 default：
+      // native 模板默认 high ∈ 子集 → 后端保留 high，与本预设 config.toml 顶层
+      // model_reasoning_effort = "high"（实际下发值）一致；声明官方默认的 max
+      // 会在 /model 选择器里展示一个实际不下发的默认值。
+      // supportsParallelToolCalls 填 true：Kimi Code 官方 catalog 同系模型明写
+      // true；不填会让 Codex ≤0.148 用户从 ProxyChat 模板的 true 退化成 native
       // 模板的 false（0.153.4 起该字段已不存在，填了无害）
+      {
+        model: "kimi-k3.1-pro",
+        displayName: "Kimi K3.1 Pro",
+        contextWindow: 1048576,
+        supportsParallelToolCalls: true,
+        reasoningLevels: ["low", "high", "max"],
+      },
+      {
+        model: "kimi-k3.1-pro-highspeed",
+        displayName: "Kimi K3.1 Pro HighSpeed",
+        contextWindow: 1048576,
+        supportsParallelToolCalls: true,
+        reasoningLevels: ["low", "high", "max"],
+      },
       {
         model: "kimi-k3",
         displayName: "Kimi K3",
         contextWindow: 1048576,
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "kimi-k2.7-code",
-        displayName: "Kimi K2.7 Code",
-        contextWindow: 262144,
-        supportsParallelToolCalls: true,
-        reasoningLevels: ["high"],
       },
     ]),
     category: "cn_official",
@@ -362,24 +382,31 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     config: generateThirdPartyConfig(
       "kimi",
       "https://api.moonshot.ai/v1",
-      "kimi-k3",
+      "kimi-k3.1-pro",
     ),
     endpointCandidates: ["https://api.moonshot.ai/v1"],
     apiFormat: "openai_responses",
     modelCatalog: modelCatalog([
+      {
+        model: "kimi-k3.1-pro",
+        displayName: "Kimi K3.1 Pro",
+        contextWindow: 1048576,
+        supportsParallelToolCalls: true,
+        reasoningLevels: ["low", "high", "max"],
+      },
+      {
+        model: "kimi-k3.1-pro-highspeed",
+        displayName: "Kimi K3.1 Pro HighSpeed",
+        contextWindow: 1048576,
+        supportsParallelToolCalls: true,
+        reasoningLevels: ["low", "high", "max"],
+      },
       {
         model: "kimi-k3",
         displayName: "Kimi K3",
         contextWindow: 1048576,
         supportsParallelToolCalls: true,
         reasoningLevels: ["low", "high", "max"],
-      },
-      {
-        model: "kimi-k2.7-code",
-        displayName: "Kimi K2.7 Code",
-        contextWindow: 262144,
-        supportsParallelToolCalls: true,
-        reasoningLevels: ["high"],
       },
     ]),
     category: "cn_official",
@@ -416,7 +443,9 @@ export const codexProviderPresets: CodexProviderPreset[] = [
     modelCatalog: modelCatalog([
       // 官方 Codex 指南（2026-09-15）：kimi-for-coding 已升级 K2.8 Preview，
       // 最高 1M 上下文、low/high/max。高速版仍为 256K，独立保留其档位。
-      // k3 的 1M 权限取决于会员档位，k3-256k 固定 256K。
+      // k3 / k3-256k 于 2026-12-18 20:00（UTC+8）从套餐下线，换成 k3.1-pro 两款，
+      // 参数照官方 Codex 教程的 models.json。Plus / Moderato 的 k3.1-pro 只有
+      // 256K（超出报 403），官方示例仍统一写 1M。
       {
         model: "kimi-for-coding",
         displayName: "Kimi For Coding (K2.8 Preview)",
@@ -434,18 +463,20 @@ export const codexProviderPresets: CodexProviderPreset[] = [
         reasoningLevels: ["high"],
       },
       {
-        model: "k3",
-        displayName: "Kimi K3",
+        model: "k3.1-pro",
+        displayName: "Kimi K3.1 Pro",
         contextWindow: 1048576,
         supportsParallelToolCalls: true,
+        inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
       },
       {
-        model: "k3-256k",
-        displayName: "Kimi K3 256K",
-        contextWindow: 262144,
+        model: "k3.1-pro-highspeed",
+        displayName: "Kimi K3.1 Pro HighSpeed",
+        contextWindow: 1048576,
         supportsParallelToolCalls: true,
+        inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
       },
@@ -488,18 +519,20 @@ export const codexProviderPresets: CodexProviderPreset[] = [
         reasoningLevels: ["high"],
       },
       {
-        model: "k3",
-        displayName: "Kimi K3",
+        model: "k3.1-pro",
+        displayName: "Kimi K3.1 Pro",
         contextWindow: 1048576,
         supportsParallelToolCalls: true,
+        inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
       },
       {
-        model: "k3-256k",
-        displayName: "Kimi K3 256K",
-        contextWindow: 262144,
+        model: "k3.1-pro-highspeed",
+        displayName: "Kimi K3.1 Pro HighSpeed",
+        contextWindow: 1048576,
         supportsParallelToolCalls: true,
+        inputModalities: ["text", "image"],
         reasoningLevels: ["low", "high", "max"],
         defaultReasoningLevel: "high",
       },
@@ -679,6 +712,24 @@ requires_openai_auth = true`,
     isPartner: true,
     partnerPromotionKey: "runapi",
     icon: "runapi",
+  },
+  {
+    name: "ModelGo",
+    websiteUrl: "https://modelgo.ai",
+    apiKeyUrl:
+      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    category: "aggregator",
+    auth: generateThirdPartyAuth(""),
+    // 文档 modelgo.ai/docs/agents/codex：base_url 带 /v1、wire_api=responses；
+    // gpt-6.2-sol 的模型页声明支持 Responses（2026-12-16），未用真 Key 验证
+    config: generateThirdPartyConfig(
+      "modelgo",
+      "https://api.modelgo.ai/v1",
+      "gpt-6.2-sol",
+    ),
+    isPartner: true,
+    partnerPromotionKey: "modelgo",
+    icon: "modelgo",
   },
   {
     name: "OpenModel",
@@ -1538,8 +1589,6 @@ requires_openai_auth = true`,
       "gpt-6.2-sol",
     ),
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "rightcode",
     icon: "rc",
     iconColor: "#E96B2C",
   },
@@ -1592,8 +1641,6 @@ requires_openai_auth = true`,
       "gpt-6.2-sol",
     ),
     endpointCandidates: ["https://www.dmxapi.cn/v1"],
-    isPartner: true, // 合作伙伴
-    partnerPromotionKey: "dmxapi", // 促销信息 i18n key
     icon: "dmxapi",
   },
   {
@@ -3173,7 +3220,7 @@ requires_openai_auth = true`,
     config: generateThirdPartyConfig(
       "longcat",
       "https://api.longcat.chat/openai/v1",
-      "LongCat-2.0",
+      "LongCat-2.5",
     ),
     endpointCandidates: ["https://api.longcat.chat/openai/v1"],
     // 美团 LongCat 官方 Codex 文档用 wire_api=responses 对自家 base_url，原生 Responses，无需路由接管转换
@@ -3182,8 +3229,8 @@ requires_openai_auth = true`,
     // 注：LongCat 的 /responses 工具类型契约文档化程度最低，建议真机冒烟一次
     modelCatalog: modelCatalog([
       {
-        model: "LongCat-2.0",
-        displayName: "LongCat 2.0",
+        model: "LongCat-2.5",
+        displayName: "LongCat 2.5",
         contextWindow: 1048576,
         // LongCat 无档位可调：全站唯一 effort 证据=官方 Codex 示例的 high；
         // 关思考走另一字段 thinking:{type:disabled}（effort 拼写无文档），
@@ -3226,6 +3273,7 @@ requires_openai_auth = true`,
   {
     name: "MiniMax",
     family: "minimax",
+    planKey: "tokenPlan",
     regionKey: "cn",
     websiteUrl: "https://platform.minimax.cn",
     apiKeyUrl: "https://platform.minimax.cn/subscribe/token-plan",
@@ -3237,13 +3285,9 @@ requires_openai_auth = true`,
       { reasoningEffort: "max" },
     ),
     endpointCandidates: ["https://api.minimax.cn/v1"],
-    // MiniMax 官方 API 参考已列 /v1/responses 为正式端点（CN/intl 双区，POST /v1/responses），原生 Responses，无需路由接管转换
     apiFormat: "openai_responses",
-    // 官方 Codex catalog（platform.minimax.cn/docs/token-plan/codex）：
-    // shell_command 编辑、并行工具、文本+图像，不声明 freeform apply_patch。
-    // 官方现只提供 M4（默认）和 M3.1-Flash。两者思考不可关，effort 为 low..max
-    //（none 会被拒绝）。显式声明只为表单可见。
-    modelCatalog: miniMaxModels(),
+    // Token Plan: M4 (default) + M3.1-Flash + DeepSeek-Flash (accepts none).
+    modelCatalog: miniMaxPlanModels(),
     category: "cn_official",
     theme: {
       backgroundColor: "#f64551",
@@ -3255,6 +3299,7 @@ requires_openai_auth = true`,
   {
     name: "MiniMax en",
     family: "minimax",
+    planKey: "tokenPlan",
     regionKey: "intl",
     websiteUrl: "https://platform.minimax.io",
     apiKeyUrl: "https://platform.minimax.io/subscribe/coding-plan",
@@ -3266,13 +3311,61 @@ requires_openai_auth = true`,
       { reasoningEffort: "max" },
     ),
     endpointCandidates: ["https://api.minimax.io/v1"],
-    // MiniMax 官方 API 参考已列 /v1/responses 为正式端点（CN/intl 双区，POST /v1/responses），原生 Responses，无需路由接管转换
     apiFormat: "openai_responses",
-    // 官方 Codex catalog（platform.minimax.io/docs/token-plan/codex）：
-    // shell_command 编辑、并行工具、文本+图像，不声明 freeform apply_patch。
-    // 官方现只提供 M4（默认）和 M3.1-Flash。两者思考不可关，effort 为 low..max
-    //（none 会被拒绝）。显式声明只为表单可见。
-    modelCatalog: miniMaxModels(),
+    modelCatalog: miniMaxPlanModels(),
+    category: "cn_official",
+    theme: {
+      backgroundColor: "#f64551",
+      textColor: "#FFFFFF",
+    },
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+  },
+  {
+    name: "MiniMax Pay-as-you-go",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "cn",
+    websiteUrl: "https://platform.minimax.cn",
+    apiKeyUrl:
+      "https://platform.minimax.cn/user-center/basic-information/interface-key",
+    auth: generateThirdPartyAuth(""),
+    config: generateThirdPartyConfig(
+      "minimax_payg",
+      "https://api.minimax.cn/v1",
+      "MiniMax-M4",
+      { reasoningEffort: "max" },
+    ),
+    endpointCandidates: ["https://api.minimax.cn/v1"],
+    apiFormat: "openai_responses",
+    // Pay-as-you-go: M4 + M3.1-Flash only (DeepSeek-Flash is plan-only).
+    modelCatalog: miniMaxPaygModels(),
+    category: "cn_official",
+    theme: {
+      backgroundColor: "#f64551",
+      textColor: "#FFFFFF",
+    },
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+  },
+  {
+    name: "MiniMax Pay-as-you-go en",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "intl",
+    websiteUrl: "https://platform.minimax.io",
+    apiKeyUrl:
+      "https://platform.minimax.io/user-center/basic-information/interface-key",
+    auth: generateThirdPartyAuth(""),
+    config: generateThirdPartyConfig(
+      "minimax_en_payg",
+      "https://api.minimax.io/v1",
+      "MiniMax-M4",
+      { reasoningEffort: "max" },
+    ),
+    endpointCandidates: ["https://api.minimax.io/v1"],
+    apiFormat: "openai_responses",
+    modelCatalog: miniMaxPaygModels(),
     category: "cn_official",
     theme: {
       backgroundColor: "#f64551",
@@ -3348,13 +3441,15 @@ requires_openai_auth = true`,
     apiFormat: "openai_responses",
     // 官方目录 2026-09-23 起改为四档（none/low/medium/high）、默认 low。
     // https://mimo.mi.com/docs/tokenplan/integration/codex-configuration
+    // v2.6 三款收音频：Responses 的 input_audio + audio_url（data URL）正是 Codex 发的写法。
+    // https://mimo.mi.com/docs/en-US/api/chat/responses-post.md
     // 仅同步模型元数据，沿用现有工具传输配置。
     modelCatalog: modelCatalog([
       {
         model: "mimo-v2.6-pro",
         displayName: "MiMo V2.6 Pro",
         contextWindow: 1048576,
-        inputModalities: ["text", "image"],
+        inputModalities: ["text", "image", "audio"],
         supportsParallelToolCalls: false,
         baseInstructions: MIMO_CODEX_BASE_INSTRUCTIONS,
         reasoningLevels: ["none", "low", "medium", "high"],
@@ -3364,7 +3459,7 @@ requires_openai_auth = true`,
         model: "mimo-v2.6-flash",
         displayName: "MiMo V2.6 Flash",
         contextWindow: 1048576,
-        inputModalities: ["text", "image"],
+        inputModalities: ["text", "image", "audio"],
         supportsParallelToolCalls: false,
         baseInstructions: MIMO_CODEX_BASE_INSTRUCTIONS,
         reasoningLevels: ["none", "low", "medium", "high"],
@@ -3374,7 +3469,7 @@ requires_openai_auth = true`,
         model: "mimo-v2.6-pro-ultraspeed",
         displayName: "MiMo V2.6 Pro UltraSpeed",
         contextWindow: 1048576,
-        inputModalities: ["text", "image"],
+        inputModalities: ["text", "image", "audio"],
         supportsParallelToolCalls: false,
         baseInstructions: MIMO_CODEX_BASE_INSTRUCTIONS,
         reasoningLevels: ["none", "low", "medium", "high"],
@@ -3402,13 +3497,15 @@ requires_openai_auth = true`,
     apiFormat: "openai_responses",
     // 官方目录 2026-09-23 起改为四档（none/low/medium/high）、默认 low。
     // https://mimo.mi.com/docs/tokenplan/integration/codex-configuration
+    // v2.6 三款收音频：Responses 的 input_audio + audio_url（data URL）正是 Codex 发的写法。
+    // https://mimo.mi.com/docs/en-US/api/chat/responses-post.md
     // 仅同步模型元数据，沿用现有工具传输配置。
     modelCatalog: modelCatalog([
       {
         model: "mimo-v2.6-pro",
         displayName: "MiMo V2.6 Pro",
         contextWindow: 1048576,
-        inputModalities: ["text", "image"],
+        inputModalities: ["text", "image", "audio"],
         supportsParallelToolCalls: false,
         baseInstructions: MIMO_CODEX_BASE_INSTRUCTIONS,
         reasoningLevels: ["none", "low", "medium", "high"],
@@ -3418,7 +3515,7 @@ requires_openai_auth = true`,
         model: "mimo-v2.6-flash",
         displayName: "MiMo V2.6 Flash",
         contextWindow: 1048576,
-        inputModalities: ["text", "image"],
+        inputModalities: ["text", "image", "audio"],
         supportsParallelToolCalls: false,
         baseInstructions: MIMO_CODEX_BASE_INSTRUCTIONS,
         reasoningLevels: ["none", "low", "medium", "high"],
@@ -4678,9 +4775,12 @@ requires_openai_auth = true`,
         reasoningLevels: ["low", "high", "max"],
       },
       {
+        // 2026-12-13 真 Key 实测：Chat 的 input_audio（纯 base64 + format）
+        // 经网关原样转给 MiMo，模型能听出 WAV 内容。
         model: "mimo-v2.6-pro",
         displayName: "MiMo V2.6 Pro",
         contextWindow: 1048576,
+        inputModalities: ["text", "image", "audio"],
       },
     ]),
     category: "third_party",
@@ -4926,6 +5026,33 @@ base_url = "https://cc-api.pipellm.ai/v1"`,
     ]),
     category: "third_party",
     icon: "commandcode",
+  },
+  {
+    name: "OpenKodo",
+    websiteUrl: "https://openkodo.ai",
+    apiKeyUrl: "https://openkodo.ai/dashboard/keys",
+    category: "third_party",
+    auth: generateThirdPartyAuth(""),
+    config: generateThirdPartyConfig(
+      "openkodo",
+      "https://api.openkodo.ai/v1",
+      "deepseek-v4.1-flash-1214",
+    ),
+    endpointCandidates: ["https://api.openkodo.ai/v1"],
+    // 官方指南 openkodo.ai/guides/codex：原生 Responses，请求原样转给上游。
+    // 目录只列带 responses 能力标记、且每档套餐都含的型号（GLM / 混元没有该标记，
+    // GPT 仅 Pro）；档位同 DeepSeek 官方 catalog。Lite 真 Key 实测通过（2026-12-16）
+    apiFormat: "openai_responses",
+    modelCatalog: modelCatalog([
+      {
+        model: "deepseek-v4.1-flash-1214",
+        displayName: "DeepSeek V4.1 Flash",
+        inputModalities: ["text", "image"],
+        contextWindow: 1000000,
+        reasoningLevels: ["low", "high", "max"],
+      },
+    ]),
+    icon: "openkodo",
   },
   {
     name: "模力方舟",

@@ -49,6 +49,16 @@ const MINIMAX_M31_VARIANTS = {
   max: { reasoningEffort: "max" },
 };
 
+// DeepSeek-Flash accepts reasoning_effort none (unlike M4 / M3.1-Flash).
+const MINIMAX_DEEPSEEK_FLASH_VARIANTS = {
+  none: { reasoningEffort: "none" },
+  low: { reasoningEffort: "low" },
+  medium: { reasoningEffort: "medium" },
+  high: { reasoningEffort: "high" },
+  xhigh: { reasoningEffort: "xhigh" },
+  max: { reasoningEffort: "max" },
+};
+
 export const OPENCODE_PRESET_MODEL_VARIANTS: Record<
   string,
   PresetModelVariant[]
@@ -69,6 +79,14 @@ export const OPENCODE_PRESET_MODEL_VARIANTS: Record<
       outputLimit: 131072,
       modalities: { input: ["text", "image"], output: ["text"] },
       variants: MINIMAX_M31_VARIANTS,
+    },
+    {
+      id: "DeepSeek-Flash",
+      name: "DeepSeek Flash",
+      contextLimit: 1000000,
+      outputLimit: 393216,
+      modalities: { input: ["text", "image"], output: ["text"] },
+      variants: MINIMAX_DEEPSEEK_FLASH_VARIANTS,
     },
     {
       id: "glm-5.1",
@@ -335,20 +353,7 @@ const kimiModels = (): OpenCodeProviderConfig["models"] => ({
   // 2026-11-03 盘点：K2 系列 2026-10-31 起对新用户停售、2026-12 月底
   // 退役；默认改 K 系旗舰 kimi-k3.1-pro（1M 上下文）
   "kimi-k3.1-pro": { name: "Kimi K3.1 Pro", reasoning: true },
-  "kimi-k2.7-code": { name: "Kimi K2.7 Code", reasoning: true },
   "kimi-k3": { name: "Kimi K3", reasoning: true },
-  "kimi-k2.7-code-highspeed": {
-    name: "Kimi K2.7 Code HighSpeed",
-    reasoning: true,
-    limit: { context: 262144, output: 262144 },
-    modalities: { input: ["text", "image"], output: ["text"] },
-  },
-  "kimi-k2.6": {
-    name: "Kimi K2.6",
-    reasoning: true,
-    limit: { context: 262144, output: 262144 },
-    modalities: { input: ["text", "image"], output: ["text"] },
-  },
 });
 
 const kimiForCodingModels = (): OpenCodeProviderConfig["models"] => ({
@@ -629,7 +634,7 @@ const streamLakeModels = (): OpenCodeProviderConfig["models"] => ({
   },
 });
 
-const miniMaxModels = (): OpenCodeProviderConfig["models"] => ({
+const miniMaxPaygModels = (): OpenCodeProviderConfig["models"] => ({
   "MiniMax-M4": {
     name: "MiniMax M4",
     reasoning: true,
@@ -643,6 +648,17 @@ const miniMaxModels = (): OpenCodeProviderConfig["models"] => ({
     limit: { context: 1000000, output: 131072 },
     modalities: { input: ["text", "image"], output: ["text"] },
     variants: MINIMAX_M31_VARIANTS,
+  },
+});
+
+const miniMaxPlanModels = (): OpenCodeProviderConfig["models"] => ({
+  ...miniMaxPaygModels(),
+  "DeepSeek-Flash": {
+    name: "DeepSeek Flash",
+    reasoning: true,
+    limit: { context: 1000000, output: 393216 },
+    modalities: { input: ["text", "image"], output: ["text"] },
+    variants: MINIMAX_DEEPSEEK_FLASH_VARIANTS,
   },
 });
 
@@ -1023,6 +1039,43 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
     isPartner: true,
     partnerPromotionKey: "runapi",
     icon: "runapi",
+    templateValues: {
+      apiKey: {
+        label: "API Key",
+        placeholder: "",
+        editorValue: "",
+      },
+    },
+  },
+  {
+    name: "ModelGo",
+    websiteUrl: "https://modelgo.ai",
+    apiKeyUrl:
+      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    // 文档 modelgo.ai/docs/agents：OpenAI 兼容入口 /v1，走 Chat Completions；型号见
+    // modelgo.ai/models（2026-12-16），未用真 Key 验证。窗口按中转口径封顶 272K
+    settingsConfig: {
+      npm: "@ai-sdk/openai-compatible",
+      name: "ModelGo",
+      options: {
+        baseURL: "https://api.modelgo.ai/v1",
+        apiKey: "",
+        setCacheKey: true,
+      },
+      models: {
+        ...modelflareModels(),
+        "deepseek-flash": {
+          name: "DeepSeek V4.1 Flash",
+          reasoning: true,
+          limit: { context: 1000000, output: 384000 },
+          modalities: { input: ["text", "image"], output: ["text"] },
+        },
+      },
+    },
+    category: "aggregator",
+    isPartner: true,
+    partnerPromotionKey: "modelgo",
+    icon: "modelgo",
     templateValues: {
       apiKey: {
         label: "API Key",
@@ -2092,8 +2145,6 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
       models: fennoAiModels(),
     },
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "rightcode",
     icon: "rc",
     iconColor: "#E96B2C",
     templateValues: {
@@ -2182,8 +2233,6 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
       models: aiCodeMirrorModels(),
     },
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "dmxapi",
     templateValues: {
       apiKey: {
         label: "API Key",
@@ -3292,8 +3341,8 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
         setCacheKey: true,
       },
       models: {
-        "LongCat-2.0": {
-          name: "LongCat 2.0",
+        "LongCat-2.5": {
+          name: "LongCat 2.5",
           options: { thinking: { type: "disabled" } },
         },
       },
@@ -3354,6 +3403,7 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
   {
     name: "MiniMax",
     family: "minimax",
+    planKey: "tokenPlan",
     regionKey: "cn",
     websiteUrl: "https://platform.minimax.cn",
     apiKeyUrl: "https://platform.minimax.cn/subscribe/token-plan",
@@ -3365,7 +3415,7 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
         apiKey: "",
         setCacheKey: true,
       },
-      models: miniMaxModels(),
+      models: miniMaxPlanModels(),
     },
     category: "cn_official",
     theme: {
@@ -3385,6 +3435,7 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
   {
     name: "MiniMax en",
     family: "minimax",
+    planKey: "tokenPlan",
     regionKey: "intl",
     websiteUrl: "https://platform.minimax.io",
     apiKeyUrl: "https://platform.minimax.io/subscribe/coding-plan",
@@ -3396,7 +3447,73 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
         apiKey: "",
         setCacheKey: true,
       },
-      models: miniMaxModels(),
+      models: miniMaxPlanModels(),
+    },
+    category: "cn_official",
+    theme: {
+      backgroundColor: "#f64551",
+      textColor: "#FFFFFF",
+    },
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+    templateValues: {
+      apiKey: {
+        label: "API Key",
+        placeholder: "",
+        editorValue: "",
+      },
+    },
+  },
+  {
+    name: "MiniMax Pay-as-you-go",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "cn",
+    websiteUrl: "https://platform.minimax.cn",
+    apiKeyUrl:
+      "https://platform.minimax.cn/user-center/basic-information/interface-key",
+    settingsConfig: {
+      npm: "@ai-sdk/openai-compatible",
+      name: "MiniMax Pay-as-you-go",
+      options: {
+        baseURL: "https://api.minimax.cn/v1",
+        apiKey: "",
+        setCacheKey: true,
+      },
+      models: miniMaxPaygModels(),
+    },
+    category: "cn_official",
+    theme: {
+      backgroundColor: "#f64551",
+      textColor: "#FFFFFF",
+    },
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+    templateValues: {
+      apiKey: {
+        label: "API Key",
+        placeholder: "",
+        editorValue: "",
+      },
+    },
+  },
+  {
+    name: "MiniMax Pay-as-you-go en",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "intl",
+    websiteUrl: "https://platform.minimax.io",
+    apiKeyUrl:
+      "https://platform.minimax.io/user-center/basic-information/interface-key",
+    settingsConfig: {
+      npm: "@ai-sdk/openai-compatible",
+      name: "MiniMax Pay-as-you-go en",
+      options: {
+        baseURL: "https://api.minimax.io/v1",
+        apiKey: "",
+        setCacheKey: true,
+      },
+      models: miniMaxPaygModels(),
     },
     category: "cn_official",
     theme: {
@@ -3566,6 +3683,58 @@ export const opencodeProviderPresets: OpenCodeProviderPreset[] = [
       apiKey: {
         label: "API Key",
         placeholder: "",
+        editorValue: "",
+      },
+    },
+  },
+  {
+    name: "OpenKodo",
+    websiteUrl: "https://openkodo.ai",
+    apiKeyUrl: "https://openkodo.ai/dashboard/keys",
+    // 文档 openkodo.ai/docs/api：Chat Completions 走 /v1。只列 Lite 起每档套餐都含的
+    // 型号，窗口与最大输出取 api.openkodo.ai/api/public/models（2026-12-16），Lite 真 Key 实测通过（2026-12-16）
+    settingsConfig: {
+      npm: "@ai-sdk/openai-compatible",
+      name: "OpenKodo",
+      options: {
+        baseURL: "https://api.openkodo.ai/v1",
+        apiKey: "",
+        setCacheKey: true,
+      },
+      models: {
+        // 网关声明该型号只收 none / low / high / max；OpenCode 默认会生成 medium
+        "deepseek-v4.1-flash-1214": {
+          name: "DeepSeek V4.1 Flash",
+          reasoning: true,
+          limit: { context: 1000000, output: 65536 },
+          modalities: { input: ["text", "image"], output: ["text"] },
+          variants: {
+            low: { reasoningEffort: "low" },
+            medium: { disabled: true },
+            high: { reasoningEffort: "high" },
+            max: { reasoningEffort: "max" },
+          },
+        },
+        "glm-5.3": {
+          name: "GLM-5.3",
+          reasoning: true,
+          limit: { context: 1000000, output: 131072 },
+          modalities: { input: ["text"], output: ["text"] },
+        },
+        "glm-5.3-flash": {
+          name: "GLM-5.3 Flash",
+          reasoning: true,
+          limit: { context: 1000000, output: 131072 },
+          modalities: { input: ["text", "image"], output: ["text"] },
+        },
+      },
+    },
+    category: "third_party",
+    icon: "openkodo",
+    templateValues: {
+      apiKey: {
+        label: "API Key",
+        placeholder: "ok_live_...",
         editorValue: "",
       },
     },

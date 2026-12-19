@@ -92,9 +92,13 @@ export function useSessionContentSearch({
         "session-index-status",
         (event) => {
           setStatus(event.payload);
-          void queryClient.invalidateQueries({
-            queryKey: sessionContentKeys.all,
-          });
+          const filters = { queryKey: sessionContentKeys.all };
+          // 首次查询尚无缓存时，invalidateQueries 会复用正在执行的旧请求。
+          // 收到索引完成事件后先取消它，确保最终结果来自已建好的索引。
+          if (!event.payload.running) {
+            void queryClient.cancelQueries(filters);
+          }
+          void queryClient.invalidateQueries(filters);
         },
       );
       if (disposed) {

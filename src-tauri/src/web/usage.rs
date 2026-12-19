@@ -16,6 +16,7 @@ use crate::services::usage_stats::LogFilters;
 
 pub const HANDLERS: &[(&str, Handler)] = &[
     ("fetch_models_dev", fetch_models_dev),
+    ("fetch_modelinfo_dev", fetch_modelinfo_dev),
     ("fetch_exchange_rates", fetch_exchange_rates),
     ("get_usage_summary", get_usage_summary),
     ("get_usage_first_date", get_usage_first_date),
@@ -28,7 +29,6 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("get_request_detail", get_request_detail),
     ("get_model_pricing", get_model_pricing),
     ("update_model_pricing", update_model_pricing),
-    ("update_model_pricing_batch", update_model_pricing_batch),
     ("delete_model_pricing", delete_model_pricing),
     ("get_models_dev_sync_config", get_models_dev_sync_config),
     ("save_models_dev_sync_config", save_models_dev_sync_config),
@@ -307,23 +307,6 @@ fn update_model_pricing(context: Arc<Context>, args: Value) -> HandlerFuture {
     })
 }
 
-fn update_model_pricing_batch(context: Arc<Context>, args: Value) -> HandlerFuture {
-    Box::pin(async move {
-        #[derive(serde::Deserialize)]
-        struct Args {
-            entries: Vec<crate::services::model_pricing::ModelPricingInfo>,
-        }
-        let Args { entries } = parse(args)?;
-        let state = context.require_state()?;
-
-        deferred(move || {
-            crate::services::model_pricing::update_model_pricing_batch(&state.db, entries)
-                .map_err(|error| error.to_string())
-        })
-        .await
-    })
-}
-
 fn delete_model_pricing(context: Arc<Context>, args: Value) -> HandlerFuture {
     Box::pin(async move {
         #[derive(serde::Deserialize)]
@@ -377,19 +360,24 @@ fn record_models_dev_sync_result(context: Arc<Context>, args: Value) -> HandlerF
         #[derive(serde::Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Args {
-            #[serde(default)]
-            synced_at: Option<i64>,
-            #[serde(default)]
-            error: Option<String>,
+            expected_source: crate::services::model_pricing::ModelCatalogSource,
+            force: bool,
+            result: crate::services::model_pricing::ModelsDevSyncResult,
         }
-        let Args { synced_at, error } = parse(args)?;
+        let Args {
+            expected_source,
+            force,
+            result,
+        } = parse(args)?;
         let state = context.require_state()?;
 
         deferred(move || {
             crate::services::model_pricing::record_models_dev_sync_result(
-                &state.db, synced_at, error,
+                &state.db,
+                expected_source,
+                force,
+                result,
             )
-            .map(|_| Value::Null)
             .map_err(|error| error.to_string())
         })
         .await
@@ -652,6 +640,13 @@ fn fetch_models_dev(_context: Arc<Context>, _args: Value) -> HandlerFuture {
         crate::services::model_pricing::fetch_models_dev()
             .await
             .map(Value::String)
+    })
+}
+
+fn fetch_modelinfo_dev(_context: Arc<Context>, _args: Value) -> HandlerFuture {
+    Box::pin(async move {
+        let catalog = crate::services::model_pricing::fetch_modelinfo_dev().await?;
+        serde_json::to_value(catalog).map_err(|error| error.to_string())
     })
 }
 

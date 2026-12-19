@@ -126,14 +126,7 @@ const kimiModels = (): HermesModel[] => [
     name: "Kimi K3.1 Pro",
     context_length: 1048576,
   },
-  { id: "kimi-k2.7-code", name: "Kimi K2.7 Code" },
   { id: "kimi-k3", name: "Kimi K3", context_length: 1048576 },
-  {
-    id: "kimi-k2.7-code-highspeed",
-    name: "Kimi K2.7 Code HighSpeed",
-    context_length: 262144,
-  },
-  { id: "kimi-k2.6", name: "Kimi K2.6", context_length: 262144 },
 ];
 
 const packyCodeModels = (): HermesModel[] => [
@@ -241,13 +234,18 @@ const qwenAiPlatformModels = (): HermesModel[] => [
   { id: "qwen3.8-flash", name: "Qwen3.8 Flash", context_length: 983616 },
 ];
 
-const miniMaxModels = (): HermesModel[] => [
+const miniMaxPaygModels = (): HermesModel[] => [
   { id: "MiniMax-M4", name: "MiniMax M4", supports_vision: true },
   {
     id: "MiniMax-M3.1-Flash",
     name: "MiniMax M3.1 Flash",
     supports_vision: true,
   },
+];
+
+const miniMaxPlanModels = (): HermesModel[] => [
+  ...miniMaxPaygModels(),
+  { id: "DeepSeek-Flash", name: "DeepSeek Flash", supports_vision: true },
 ];
 
 export const hermesProviderPresets: HermesProviderPreset[] = [
@@ -533,6 +531,35 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
     },
     suggestedDefaults: {
       model: { default: "claude-sonnet-5-5", provider: "runapi" },
+    },
+  },
+  {
+    name: "ModelGo",
+    websiteUrl: "https://modelgo.ai",
+    apiKeyUrl:
+      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    // 文档 modelgo.ai/docs/agents：OpenAI 兼容入口 /v1，走 Chat Completions；型号见
+    // modelgo.ai/models（2026-12-16），未用真 Key 验证。窗口按中转口径封顶 272K
+    settingsConfig: {
+      name: "modelgo",
+      base_url: "https://api.modelgo.ai/v1",
+      api_key: "",
+      api_mode: "chat_completions",
+      models: [
+        ...subRouterModels(),
+        {
+          id: "deepseek-flash",
+          name: "DeepSeek V4.1 Flash",
+          context_length: 1000000,
+        },
+      ],
+    },
+    category: "aggregator",
+    isPartner: true,
+    partnerPromotionKey: "modelgo",
+    icon: "modelgo",
+    suggestedDefaults: {
+      model: { default: "gpt-6.2-sol", provider: "modelgo" },
     },
   },
   {
@@ -1376,8 +1403,6 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       models: aiCodingModels(),
     },
     category: "third_party",
-    isPartner: true,
-    partnerPromotionKey: "rightcode",
     icon: "rc",
     iconColor: "#E96B2C",
     suggestedDefaults: {
@@ -1436,8 +1461,6 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       models: [{ id: "gpt-6.2-sol", name: "GPT-6.2 Sol" }],
     },
     category: "aggregator",
-    isPartner: true,
-    partnerPromotionKey: "dmxapi",
     suggestedDefaults: {
       model: { default: "gpt-6.2-sol", provider: "dmxapi" },
     },
@@ -2347,13 +2370,13 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       base_url: "https://api.longcat.chat/openai/v1",
       api_key: "",
       api_mode: "chat_completions",
-      models: [{ id: "LongCat-2.0", name: "LongCat 2.0" }],
+      models: [{ id: "LongCat-2.5", name: "LongCat 2.5" }],
     },
     category: "cn_official",
     icon: "longcat",
     iconColor: "#29E154",
     suggestedDefaults: {
-      model: { default: "LongCat-2.0", provider: "longcat" },
+      model: { default: "LongCat-2.5", provider: "longcat" },
     },
   },
   {
@@ -2383,19 +2406,20 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
   {
     name: "MiniMax",
     family: "minimax",
+    planKey: "tokenPlan",
     regionKey: "cn",
     websiteUrl: "https://platform.minimax.cn",
     apiKeyUrl: "https://platform.minimax.cn/subscribe/token-plan",
-    // `minimax` / `minimax-cn` are Hermes built-ins that shadow custom_providers
+    // minimax / minimax-cn are Hermes built-ins that shadow custom_providers
     providerKey: "cc-switch-minimax",
     settingsConfig: {
       name: "cc-switch-minimax",
       base_url: "https://api.minimax.cn/v1",
       api_key: "",
       api_mode: "chat_completions",
-      models: miniMaxModels(),
-      // Title generation uses the small model
-      title_generation_model: "MiniMax-M3.1-Flash",
+      models: miniMaxPlanModels(),
+      // Title generation uses the small model; DeepSeek-Flash accepts reasoning_effort none
+      title_generation_model: "DeepSeek-Flash",
     },
     category: "cn_official",
     theme: { backgroundColor: "#f64551", textColor: "#FFFFFF" },
@@ -2408,6 +2432,7 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
   {
     name: "MiniMax en",
     family: "minimax",
+    planKey: "tokenPlan",
     regionKey: "intl",
     websiteUrl: "https://platform.minimax.io",
     apiKeyUrl: "https://platform.minimax.io/subscribe/coding-plan",
@@ -2417,9 +2442,9 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       base_url: "https://api.minimax.io/v1",
       api_key: "",
       api_mode: "chat_completions",
-      models: miniMaxModels(),
-      // Title generation uses the small model
-      title_generation_model: "MiniMax-M3.1-Flash",
+      models: miniMaxPlanModels(),
+      // Title generation uses the small model; DeepSeek-Flash accepts reasoning_effort none
+      title_generation_model: "DeepSeek-Flash",
     },
     category: "cn_official",
     theme: { backgroundColor: "#f64551", textColor: "#FFFFFF" },
@@ -2429,6 +2454,59 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       model: {
         default: "MiniMax-M4",
         provider: "cc-switch-minimax-en",
+      },
+    },
+  },
+  {
+    name: "MiniMax Pay-as-you-go",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "cn",
+    websiteUrl: "https://platform.minimax.cn",
+    apiKeyUrl:
+      "https://platform.minimax.cn/user-center/basic-information/interface-key",
+    providerKey: "cc-switch-minimax-payg",
+    settingsConfig: {
+      name: "cc-switch-minimax-payg",
+      base_url: "https://api.minimax.cn/v1",
+      api_key: "",
+      api_mode: "chat_completions",
+      models: miniMaxPaygModels(),
+      title_generation_model: "MiniMax-M3.1-Flash",
+    },
+    category: "cn_official",
+    theme: { backgroundColor: "#f64551", textColor: "#FFFFFF" },
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+    suggestedDefaults: {
+      model: { default: "MiniMax-M4", provider: "cc-switch-minimax-payg" },
+    },
+  },
+  {
+    name: "MiniMax Pay-as-you-go en",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "intl",
+    websiteUrl: "https://platform.minimax.io",
+    apiKeyUrl:
+      "https://platform.minimax.io/user-center/basic-information/interface-key",
+    providerKey: "cc-switch-minimax-en-payg",
+    settingsConfig: {
+      name: "cc-switch-minimax-en-payg",
+      base_url: "https://api.minimax.io/v1",
+      api_key: "",
+      api_mode: "chat_completions",
+      models: miniMaxPaygModels(),
+      title_generation_model: "MiniMax-M3.1-Flash",
+    },
+    category: "cn_official",
+    theme: { backgroundColor: "#f64551", textColor: "#FFFFFF" },
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+    suggestedDefaults: {
+      model: {
+        default: "MiniMax-M4",
+        provider: "cc-switch-minimax-en-payg",
       },
     },
   },
@@ -3621,5 +3699,32 @@ export const hermesProviderPresets: HermesProviderPreset[] = [
       model: { default: "claude-opus-5-5", provider: "aicoming" },
     },
     icon: "aicoming",
+  },
+  {
+    name: "OpenKodo",
+    websiteUrl: "https://openkodo.ai",
+    apiKeyUrl: "https://openkodo.ai/dashboard/keys",
+    // 文档 openkodo.ai/docs/api：Chat Completions 走 /v1。只列 Lite 起每档套餐都含的
+    // 型号，窗口与最大输出取 api.openkodo.ai/api/public/models（2026-12-16），接口已用 Lite 真 Key 测过，客户端本身未测
+    settingsConfig: {
+      name: "openkodo",
+      base_url: "https://api.openkodo.ai/v1",
+      api_key: "",
+      api_mode: "chat_completions",
+      models: [
+        {
+          id: "deepseek-v4.1-flash-1214",
+          name: "DeepSeek V4.1 Flash",
+          context_length: 1000000,
+        },
+        { id: "glm-5.3", name: "GLM-5.3", context_length: 1000000 },
+        { id: "glm-5.3-flash", name: "GLM-5.3 Flash", context_length: 1000000 },
+      ],
+    },
+    category: "third_party",
+    icon: "openkodo",
+    suggestedDefaults: {
+      model: { default: "deepseek-v4.1-flash-1214", provider: "openkodo" },
+    },
   },
 ];

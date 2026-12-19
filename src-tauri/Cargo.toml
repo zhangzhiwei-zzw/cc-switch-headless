@@ -1,6 +1,6 @@
 [package]
 name = "cc-switch"
-version = "4.0.53"
+version = "4.0.58"
 description = "Headless web server mode for CC Switch: manage AI CLI providers, routing and sessions from a browser."
 authors = ["Jason Young"]
 license = "MIT"
@@ -182,6 +182,7 @@ windows-sys = { version = "0.61", features = [
 rquickjs = { version = "0.8", features = ["bindgen"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+plist = "1"
 # 托盘面板的原生玻璃：NSGlassEffectView（macOS 26）/ NSVisualEffectView
 objc2 = "0.6"
 block2 = "0.6"

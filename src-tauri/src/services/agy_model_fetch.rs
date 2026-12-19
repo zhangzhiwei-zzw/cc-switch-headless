@@ -14,10 +14,12 @@ pub async fn get_agy_models(
     if api_key.is_none() && crate::agy_config::settings_path().exists() {
         crate::agy_config::read_live_settings().map_err(|error| error.to_string())?;
     }
-    let path = tokio::task::spawn_blocking(crate::agy_config::real_agy_bin)
+    let path = tokio::task::spawn_blocking(crate::agy_config::agy_bin_for_cc_switch)
         .await
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "Antigravity CLI not found; install agy first".to_string())?;
+        .map_err(|error| error.to_string())??
+        .ok_or_else(|| {
+            "Antigravity CLI is unavailable or disabled; check Apps settings".to_string()
+        })?;
     let mut command = crate::agy_config::background_command(&path);
     crate::agy_config::isolate_windows_background_exe(&mut command, &path);
     command
@@ -43,7 +45,13 @@ pub async fn get_agy_models(
             }
             Some(dir)
         }
-        None => None,
+        None => {
+            if let Some(dir) = crate::agy_config::override_root_dir() {
+                command.arg(format!("--gemini_dir={}", dir.display()));
+            }
+            crate::agy_config::apply_neutral_current_dir(&mut command);
+            None
+        }
     };
     command.arg("models");
     let output = tokio::time::timeout(std::time::Duration::from_secs(20), command.output())

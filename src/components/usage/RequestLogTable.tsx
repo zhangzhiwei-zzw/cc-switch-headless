@@ -6,16 +6,22 @@ import {
   useState,
   type CSSProperties,
   type ReactElement,
+  type ReactNode,
 } from "react";
 import { useTranslation } from "react-i18next";
+import { Zap } from "lucide-react";
 import { useRequestLogs } from "@/lib/query/usage";
 import { TablePagination } from "./TablePagination";
 import { HelpTip } from "@/components/ui/help-tip";
+import { HoverTip } from "@/components/ui/hover-tip";
+import { MetricHelpBody } from "./MetricHelpBody";
 import { AppGlyph, APP_DISPLAY_NAME } from "@/components/shell/AppGlyph";
 import type { AppId } from "@/lib/api";
 import {
   isUnpricedUsage,
   omitsCacheWrites,
+  pricingTiers,
+  providerMultiplier,
   type LogFilters,
   type RequestLog,
   type UsageRangeSelection,
@@ -157,6 +163,15 @@ export function formatHitPercent(rate: number): string {
   const percent = Math.max(0, Math.min(100, rate * 100));
   if (percent >= 100) return "100%";
   return `${(Math.floor(percent * 10) / 10).toFixed(1)}%`;
+}
+
+/** 费用旁的加价标签：长上下文（Fast 在模型名前用闪电标） */
+function TierBadge({ children }: { children: string }) {
+  return (
+    <span className="ms-1.5 rounded-[4px] bg-warning-soft px-1 text-badge font-normal text-warning-text">
+      {children}
+    </span>
+  );
 }
 
 function StatusBadge({
@@ -342,16 +357,35 @@ export function RequestLogTable({
 
   // 带说明的列在表头挂「?」，其余只写列名
   const headerHelp: Partial<
-    Record<RequestLogColumnId, { title: string; body: string }>
+    Record<RequestLogColumnId, { title: string; body: ReactNode }>
   > = {
     hitRate: {
       title: t("usage.metrics.hitRateHelpTitle"),
       body: t("usage.metrics.hitRateHelp"),
     },
-    speed: { title: t("usage.speedHelpTitle"), body: t("usage.speedHelp") },
+    speed: {
+      title: t("usage.speedHelpTitle"),
+      body: (
+        <MetricHelpBody
+          summary={t("usage.speedHelp")}
+          routedLabel={t("usage.metricHelpRoutedLabel")}
+          routed={t("usage.speedHelpRouted")}
+          estimatedLabel={t("usage.metricHelpEstimatedLabel")}
+          estimated={t("usage.speedHelpEstimated")}
+        />
+      ),
+    },
     firstToken: {
       title: t("usage.firstTokenHelpTitle"),
-      body: t("usage.firstTokenHelp"),
+      body: (
+        <MetricHelpBody
+          summary={t("usage.firstTokenHelp")}
+          routedLabel={t("usage.metricHelpRoutedLabel")}
+          routed={t("usage.firstTokenHelpRouted")}
+          estimatedLabel={t("usage.metricHelpEstimatedLabel")}
+          estimated={t("usage.firstTokenHelpEstimated")}
+        />
+      ),
     },
   };
   const renderHeader = (id: RequestLogColumnId) => {
@@ -407,7 +441,12 @@ export function RequestLogTable({
             : estimatedTps != null
               ? t("usage.estimatedTimingTip", timing)
               : undefined;
-    const multiplier = parseFiniteNumber(log.costMultiplier);
+    const tiers = pricingTiers(log);
+    // Fast 的 ×2 单独标出来，成本倍率只剩供应商自己的那部分
+    const multiplier = providerMultiplier(
+      parseFiniteNumber(log.costMultiplier),
+      tiers.fast,
+    );
     const modelTitle =
       log.requestModel && log.requestModel !== log.model
         ? `${log.requestModel} → ${log.model}`
@@ -475,7 +514,38 @@ export function RequestLogTable({
       ),
       model: (
         <td className={cn(usageTable.td, usageTable.mono)}>
-          <span title={modelTitle}>{log.model}</span>
+          <HoverTip
+            content={
+              log.reasoningEffort || tiers.fast ? (
+                <>
+                  <div>{modelTitle}</div>
+                  {tiers.fast && <div>{t("usage.fastMode")}</div>}
+                  {log.reasoningEffort && (
+                    <div>
+                      {t("usage.reasoningEffort")}: {log.reasoningEffort}
+                    </div>
+                  )}
+                </>
+              ) : undefined
+            }
+            side="right"
+            disableHoverableContent
+          >
+            <span
+              className="inline-flex items-center gap-1"
+              title={log.reasoningEffort || tiers.fast ? undefined : modelTitle}
+            >
+              {log.model}
+              {/* 和 ChatGPT / Codex 应用一样，用闪电标 Fast */}
+              {tiers.fast && (
+                <Zap
+                  className="size-3 shrink-0 fill-current"
+                  aria-label={t("usage.fastMode")}
+                  role="img"
+                />
+              )}
+            </span>
+          </HoverTip>
         </td>
       ),
       freshInput: (
@@ -549,6 +619,10 @@ export function RequestLogTable({
           title={
             [
               unpriced ? undefined : usdHint(log.totalCostUsd),
+              tiers.fast ? `${t("usage.fastMode")} ×2` : undefined,
+              tiers.longContext
+                ? `${t("usage.longContext")}: ${t("usage.longContextRate")}`
+                : undefined,
               multiplier != null && multiplier !== 1
                 ? `${t("usage.costMultiplier")} ×${multiplier.toFixed(2)}`
                 : undefined,
@@ -558,6 +632,7 @@ export function RequestLogTable({
           }
         >
           {unpriced ? t("usage.unpriced") : money(log.totalCostUsd, 4)}
+          {tiers.longContext && <TierBadge>{t("usage.longContext")}</TierBadge>}
         </td>
       ),
       speed: (

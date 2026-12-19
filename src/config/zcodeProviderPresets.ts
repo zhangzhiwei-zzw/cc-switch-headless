@@ -1,5 +1,6 @@
 import type { ProviderCategory, ZCodeProviderConfig } from "../types";
 import type { PresetTheme, TemplateValueConfig } from "./claudeProviderPresets";
+import type { PresetFamilyFields } from "./presetFamilies";
 
 /**
  * ZCode provider "kind" options (config.json provider.<id>.kind).
@@ -11,7 +12,7 @@ export const zcodeProviderKinds = [
   { value: "openai", label: "OpenAI" },
 ] as const;
 
-export interface ZCodeProviderPreset {
+export interface ZCodeProviderPreset extends PresetFamilyFields {
   name: string;
   websiteUrl: string;
   apiKeyUrl?: string;
@@ -163,10 +164,47 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
   },
   {
     name: "MiniMax",
-    websiteUrl: "https://platform.minimaxi.com",
-    apiKeyUrl: "https://platform.minimaxi.com/subscribe/coding-plan",
+    family: "minimax",
+    planKey: "tokenPlan",
+    regionKey: "cn",
+    websiteUrl: "https://platform.minimax.cn",
+    apiKeyUrl: "https://platform.minimax.cn/subscribe/token-plan",
     settingsConfig: {
       name: "MiniMax",
+      kind: "anthropic",
+      enabled: true,
+      source: "custom",
+      options: {
+        baseURL: "https://api.minimax.cn/anthropic",
+        apiKey: "",
+      },
+      models: {
+        "MiniMax-M4": { name: "MiniMax M4" },
+        "MiniMax-M3.1-Flash": { name: "MiniMax M3.1 Flash" },
+        "DeepSeek-Flash": { name: "DeepSeek Flash" },
+      },
+    },
+    category: "cn_official",
+    icon: "minimax",
+    iconColor: "#FF6B6B",
+    templateValues: {
+      apiKey: {
+        label: "API Key",
+        placeholder: "",
+        editorValue: "",
+      },
+    },
+  },
+  {
+    name: "MiniMax Pay-as-you-go",
+    family: "minimax",
+    planKey: "payg",
+    regionKey: "cn",
+    websiteUrl: "https://platform.minimax.cn",
+    apiKeyUrl:
+      "https://platform.minimax.cn/user-center/basic-information/interface-key",
+    settingsConfig: {
+      name: "MiniMax Pay-as-you-go",
       kind: "anthropic",
       enabled: true,
       source: "custom",
@@ -245,6 +283,91 @@ export const zcodeProviderPresets: ZCodeProviderPreset[] = [
       apiKey: {
         label: "API Key",
         placeholder: "",
+        editorValue: "",
+      },
+    },
+  },
+
+  // ===== Sponsors: not in ZCode's catalog, written as a custom API endpoint =====
+  {
+    // https://modelgo.ai/docs/agents/zcode (Chat Completions, base URL ends in /v1).
+    // Limits are explicit: without them ZCode asks for 128000 output tokens.
+    name: "ModelGo",
+    websiteUrl: "https://modelgo.ai",
+    apiKeyUrl:
+      "https://modelgo.ai/?utm_source=cc-switch&utm_medium=sponsorship&utm_content=app&campaign_id=cc-switch&ad_group_id=app",
+    settingsConfig: {
+      name: "ModelGo",
+      kind: "openai-compatible",
+      enabled: true,
+      source: "custom",
+      options: {
+        baseURL: "https://api.modelgo.ai/v1",
+        apiKey: "",
+      },
+      models: {
+        "gpt-6.2-sol": {
+          name: "GPT-6.2 Sol",
+          limit: { context: 272000, output: 128000 },
+        },
+        "gpt-6-astra": {
+          name: "GPT-6 Astra",
+          limit: { context: 272000, output: 128000 },
+        },
+        "deepseek-flash": {
+          name: "DeepSeek V4.1 Flash",
+          limit: { context: 1000000, output: 384000 },
+        },
+      },
+    },
+    category: "aggregator",
+    isPartner: true,
+    partnerPromotionKey: "modelgo",
+    icon: "modelgo",
+    templateValues: {
+      apiKey: {
+        label: "API Key",
+        placeholder: "",
+        editorValue: "",
+      },
+    },
+  },
+  {
+    // https://openkodo.ai/docs/api (Chat Completions, base URL ends in /v1).
+    // Only models every plan includes; limits from api.openkodo.ai/api/public/models.
+    name: "OpenKodo",
+    websiteUrl: "https://openkodo.ai",
+    apiKeyUrl: "https://openkodo.ai/dashboard/keys",
+    settingsConfig: {
+      name: "OpenKodo",
+      kind: "openai-compatible",
+      enabled: true,
+      source: "custom",
+      options: {
+        baseURL: "https://api.openkodo.ai/v1",
+        apiKey: "",
+      },
+      models: {
+        "deepseek-v4.1-flash-1214": {
+          name: "DeepSeek V4.1 Flash",
+          limit: { context: 1000000, output: 65536 },
+        },
+        "glm-5.3": {
+          name: "GLM-5.3",
+          limit: { context: 1000000, output: 131072 },
+        },
+        "glm-5.3-flash": {
+          name: "GLM-5.3 Flash",
+          limit: { context: 1000000, output: 131072 },
+        },
+      },
+    },
+    category: "third_party",
+    icon: "openkodo",
+    templateValues: {
+      apiKey: {
+        label: "API Key",
+        placeholder: "ok_live_...",
         editorValue: "",
       },
     },
