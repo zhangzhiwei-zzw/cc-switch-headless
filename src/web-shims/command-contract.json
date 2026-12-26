@@ -81,6 +81,8 @@
     "pageSkills": {
       "commands": [
         "get_installed_skills",
+        "get_missing_skills",
+        "remove_missing_skills",
         "get_skill_backups",
         "delete_skill_backup",
         "install_skill_unified",
@@ -373,6 +375,9 @@
   ],
   "unsupported": {
     "open_prompt_folder": "打开提示词目录需要桌面文件管理器。",
+    "get_desktop_app_status": "本机应用运行状态仅在桌面端可用。",
+    "get_opencode_desktop_status": "OpenCode 桌面应用检测仅在桌面端可用。",
+    "restart_desktop_app": "重启本机应用仅在桌面端可用。",
     "is_desktop_app_installed": "本机桌面应用检测仅用于桌面应用页。",
     "agy_account_open_desktop": "桌面应用探测或托管账号操作，Web 不提供此入口。",
     "agy_account_submit_paste": "桌面应用探测或托管账号操作，Web 不提供此入口。",
@@ -516,6 +521,7 @@
     "set_openclaw_tools": "openclaw 的专用管理界面尚未接入 Web。",
     "set_optimizer_config": "桌面设置、CLI 生命周期或云同步专用接口尚未接入 Web。",
     "set_proxy_client_host": "路由辅助设置或桌面客户端控制尚未接入 Web。",
+    "set_proxy_stack_role_bindings": "聚合角色绑定尚未接入 Web。",
     "set_proxy_stack_member": "聚合与熔断器专用控制尚未接入 Web。",
     "set_rectifier_config": "桌面设置、CLI 生命周期或云同步专用接口尚未接入 Web。",
     "set_window_theme": "桌面恢复窗口或原生窗口主题操作，由桌面运行时处理。",

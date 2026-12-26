@@ -151,6 +151,8 @@ check "删除 Skill 主机令牌" "gitlab.example.com" \
   "$(jget '{"cmd":"delete_skill_repo_token","args":{"host":"gitlab.example.com"}}' 'd["data"]')"
 check "删除后 Skill 令牌清单为空" "True" \
   "$(jget '{"cmd":"get_skill_repo_tokens"}' 'd["data"]["hosts"] == []')"
+check "初始没有缺失的 Skill" "[]" "$(jget '{"cmd":"get_missing_skills"}' 'd["data"]')"
+check "清理时跳过未知 Skill" "[]" "$(jget '{"cmd":"remove_missing_skills","args":{"ids":["unknown"]}}' 'd["data"]')"
 check "初始没有已安装 Skill" "0" "$(jget '{"cmd":"get_installed_skills"}' 'len(d["data"])')"
 check "添加仓库" "True" \
   "$(jget '{"cmd":"add_skill_repo","args":{"repo":{"owner":"anthropics","name":"skills","branch":"main","enabled":true}}}' 'd["data"]')"
@@ -290,12 +292,12 @@ path.write_text(''.join(json.dumps(record) + '\n' for record in records))
 PY
 check "OMP 会话同步接口成功" "True" \
   "$(jget '{"cmd":"sync_session_usage"}' 'd["ok"]')"
-# 上游 OMP 导入器只记录总延迟；原生 ttft 尚未导入，首字时间保持为空。
+# 同时核对 OMP 原生 duration 和 ttft（毫秒）。
 check "OMP 用量和延迟实际入库" "1" \
   "$(python3 - "$CC_TEST_HOME/.cc-switch/cc-switch.db" <<'PY'
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
-    print(db.execute("SELECT COUNT(*) FROM proxy_request_logs WHERE app_type='omp' AND data_source='omp_session' AND input_tokens=7 AND output_tokens=3 AND latency_ms=1234 AND first_token_ms IS NULL").fetchone()[0])
+    print(db.execute("SELECT COUNT(*) FROM proxy_request_logs WHERE app_type='omp' AND data_source='omp_session' AND input_tokens=7 AND output_tokens=3 AND latency_ms=1234 AND first_token_ms=200").fetchone()[0])
 PY
 )"
 check "OMP 会话不会被 Pi 重复导入" "0" \

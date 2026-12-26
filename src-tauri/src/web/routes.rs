@@ -610,7 +610,8 @@ fn save_settings(context: Arc<Context>, args: Value) -> HandlerFuture {
                             merged.workbuddy_ai_config_dir != existing.workbuddy_ai_config_dir
                         }
                     };
-                crate::settings::update_settings(merged).map_err(|error| error.to_string())?;
+                crate::settings::update_settings_from_frontend(merged)
+                    .map_err(|error| error.to_string())?;
                 if workbuddy_changed {
                     crate::workbuddy_config::reproject_edition(&settings_state);
                 }
@@ -639,7 +640,9 @@ fn save_settings(context: Arc<Context>, args: Value) -> HandlerFuture {
                     existing.codex_stack_subagent_reasoning_effort.clone();
                 rollback.codex_stack_auto_review_model =
                     existing.codex_stack_auto_review_model.clone();
-                if let Err(rollback_error) = crate::settings::update_settings(rollback) {
+                if let Err(rollback_error) =
+                    crate::settings::update_settings_from_frontend(rollback)
+                {
                     log::error!("回滚 Codex 聚合设置失败: {rollback_error}");
                 }
                 return Err(format!("聚合设置未生效（Codex 配置重写失败）: {error}"));
@@ -653,7 +656,8 @@ fn save_settings(context: Arc<Context>, args: Value) -> HandlerFuture {
                 let mut rollback = crate::settings::get_settings();
                 rollback.codex_proxy_without_official_login =
                     existing.codex_proxy_without_official_login;
-                if let Err(rollback_err) = crate::settings::update_settings(rollback) {
+                if let Err(rollback_err) = crate::settings::update_settings_from_frontend(rollback)
+                {
                     log::error!("回滚「暂停使用官方登录」设置失败: {rollback_err}");
                 }
                 return Err(format!(
@@ -674,7 +678,8 @@ fn save_settings(context: Arc<Context>, args: Value) -> HandlerFuture {
                 let mut rollback = crate::settings::get_settings();
                 rollback.preserve_codex_official_auth_on_switch =
                     existing.preserve_codex_official_auth_on_switch;
-                if let Err(rollback_err) = crate::settings::update_settings(rollback) {
+                if let Err(rollback_err) = crate::settings::update_settings_from_frontend(rollback)
+                {
                     log::error!("回滚「非接管切换时保留官方登录」设置失败: {rollback_err}");
                 }
                 return Err(format!(
@@ -688,7 +693,9 @@ fn save_settings(context: Arc<Context>, args: Value) -> HandlerFuture {
             if let Err(error) =
                 crate::services::provider::reapply_current_codex_official_live(&save_state)
             {
-                if let Err(rollback_error) = crate::settings::update_settings(existing) {
+                if let Err(rollback_error) =
+                    crate::settings::update_settings_from_frontend(existing)
+                {
                     log::error!("回滚统一会话开关设置失败: {rollback_error}");
                 }
                 return Err(format!(
@@ -846,10 +853,10 @@ fn add_provider(context: Arc<Context>, args: Value) -> HandlerFuture {
                     provider,
                     editor_save,
                 )
-                .map(Value::Bool)
-                .map_err(|error| error.to_string());
+                .map_err(|error| error.to_string())
+                .and_then(serializable);
             }
-            let added = ProviderService::add_from_editor(
+            let added = ProviderService::add_from_editor_with_outcome(
                 &state,
                 app_type,
                 provider,
@@ -857,7 +864,7 @@ fn add_provider(context: Arc<Context>, args: Value) -> HandlerFuture {
                 editor_save,
             )
             .map_err(|e| e.to_string())?;
-            Ok(Value::Bool(added))
+            serializable(added)
         })
         .await
     })
@@ -890,10 +897,10 @@ fn update_provider(context: Arc<Context>, args: Value) -> HandlerFuture {
                     provider,
                     editor_save,
                 )
-                .map(Value::Bool)
-                .map_err(|error| error.to_string());
+                .map_err(|error| error.to_string())
+                .and_then(serializable);
             }
-            let updated = ProviderService::update_from_editor(
+            let updated = ProviderService::update_from_editor_with_outcome(
                 &state,
                 app_type,
                 original_id.as_deref(),
@@ -901,7 +908,7 @@ fn update_provider(context: Arc<Context>, args: Value) -> HandlerFuture {
                 editor_save,
             )
             .map_err(|e| e.to_string())?;
-            Ok(Value::Bool(updated))
+            serializable(updated)
         })
         .await
     })
@@ -918,8 +925,10 @@ fn delete_provider(context: Arc<Context>, args: Value) -> HandlerFuture {
         let state = context.require_state()?;
         blocking(move || {
             let app_type = to_app_type(&app)?;
-            ProviderService::delete(&state, app_type, &id).map_err(|e| e.to_string())?;
-            Ok(Value::Bool(true))
+            serializable(
+                ProviderService::delete_with_outcome(&state, app_type, &id)
+                    .map_err(|e| e.to_string())?,
+            )
         })
         .await
     })

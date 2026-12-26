@@ -1,6 +1,6 @@
 [package]
 name = "cc-switch"
-version = "4.0.58"
+version = "4.0.62"
 description = "Headless web server mode for CC Switch: manage AI CLI providers, routing and sessions from a browser."
 authors = ["Jason Young"]
 license = "MIT"
@@ -68,7 +68,7 @@ serde_json = { version = "1.0", features = ["preserve_order"] }
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
 chrono = { version = "0.4", features = ["serde"] }
-tauri = { version = "2.8.2", features = ["tray-icon", "protocol-asset", "image-png", "macos-private-api"], optional = true }
+tauri = { version = "2.8.2", features = ["tray-icon", "image-png", "macos-private-api"], optional = true }
 tauri-plugin-log = { version = "2", optional = true }
 tauri-plugin-opener = { version = "2", optional = true }
 tauri-plugin-process = { version = "2", optional = true }
@@ -98,9 +98,10 @@ reqwest = { version = "0.12", default-features = false, features = [
     "charset",
     "macos-system-configuration",
 ] }
-arboard = { version = "3.6", optional = true }
+arboard = { version = "3.6", default-features = false, optional = true }
 flate2 = "1"
-brotli = "7"
+# 跟 tauri-utils 用同一版本，否则 122 KB 的内置字典会链两份
+brotli = "8"
 zstd = "0.13"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time", "sync", "net", "process", "signal"] }
 futures = "0.3"
@@ -165,11 +166,14 @@ winreg = "0.52"
 webview2-com = { version = "0.38", optional = true }
 windows = { version = "0.61", optional = true }
 windows-sys = { version = "0.61", features = [
+    "Wdk_System_Threading",
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Security",
     "Win32_Security_Credentials",
     "Win32_Storage_FileSystem",
     "Win32_Graphics_Gdi",
+    "Win32_System_Diagnostics_ToolHelp",
     "Win32_System_Threading",
     "Win32_System_Console",
     "Win32_System_LibraryLoader",
@@ -187,7 +191,7 @@ plist = "1"
 objc2 = "0.6"
 block2 = "0.6"
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSGeometry", "NSNotification", "NSOperation", "NSString", "block2"] }
-objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSGlassEffectView", "NSGraphics", "NSResponder", "NSScreen", "NSView", "NSVisualEffectView", "NSWindow"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSAppearance", "NSApplication", "NSColor", "NSPanel", "NSMenu", "NSRunningApplication", "NSStatusItem", "NSWorkspace", "NSGlassEffectView", "NSGraphics", "NSResponder", "NSScreen", "NSView", "NSVisualEffectView", "NSWindow"] }
 
 # 本地开发/测试不生成完整调试符号，减少缓存与测试二进制的磁盘占用。
 # 保留增量编译；需要源码行号时可临时设置 CARGO_PROFILE_DEV_DEBUG=line-tables-only。
@@ -202,7 +206,7 @@ incremental = true
 # 隐私过滤器会解析 97 KB 的 gitleaks.toml 并编译 222 条正则与 Aho-Corasick 自动机；
 # 在 dev/test 默认 opt-level = 0 下每次冷初始化耗时 ~12–30s，单独把这批外部解析/正则依赖
 # 提到 opt-level = 2 可大幅压缩耗时，同时保持主 crate（cc_switch_lib）在 opt-level = 0
-# 不影响增量编译。修改此列表后需同步升级 CI 中的 rust-cache `shared-key`（rust-cache 不按 Cargo.toml 分键）。
+# 不影响增量编译。rust-cache 会把 Cargo.toml 算进缓存 key，改这个列表不用另外升 `shared-key`。
 [profile.dev.package]
 regex = { opt-level = 2 }
 regex-automata = { opt-level = 2 }
@@ -213,6 +217,8 @@ toml = { opt-level = 2 }
 toml_edit = { opt-level = 2 }
 toml_parser = { opt-level = 2 }
 winnow = { opt-level = 2 }
+# 云同步加密用它做 PBKDF2，opt-level = 0 下每次派生密钥要一秒左右，相关测试占后端测试总时间的一成
+ring = { opt-level = 2 }
 
 # Optimize release binary size to help reduce AppImage footprint
 [profile.release]

@@ -9,7 +9,8 @@ pub mod codebuddy_account;
 pub mod codex_oauth_models;
 pub mod codex_session_compression;
 pub mod coding_plan;
-pub mod config;
+#[cfg(feature = "desktop")]
+pub mod desktop_app;
 pub mod dsh_account;
 pub mod env_checker;
 pub mod env_manager;
@@ -61,7 +62,6 @@ pub mod webdav;
 pub mod webdav_auto_sync;
 pub mod webdav_sync;
 
-pub use config::ConfigService;
 pub use mcp::McpService;
 pub use omo::OmoService;
 pub use prompt::PromptService;

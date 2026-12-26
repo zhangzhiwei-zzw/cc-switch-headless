@@ -27,6 +27,10 @@ import {
 } from "@/lib/interfacePrefs";
 import { TerminalSelect } from "@/components/settings/TerminalSettings";
 import {
+  setSkipDesktopRestartConfirm,
+  useSkipDesktopRestartConfirm,
+} from "@/utils/desktopRestartToast";
+import {
   SettingsBlock,
   SettingsCard,
   SettingsRow,
@@ -47,6 +51,7 @@ export function GeneralSection({
   const { t } = useTranslation();
   const { theme, setTheme } = useTheme();
   const { density, zoom } = useInterfacePrefs();
+  const skipDesktopRestartConfirm = useSkipDesktopRestartConfirm();
 
   return (
     <>
@@ -346,6 +351,17 @@ export function GeneralSection({
               checked={settings.minimizeToTrayOnClose}
               onCheckedChange={(value) =>
                 void onAutoSave({ minimizeToTrayOnClose: value })
+              }
+            />
+            <SettingsSwitchRow
+              label={t("settings.confirmDesktopRestart")}
+              help={{
+                title: t("settings.confirmDesktopRestart"),
+                body: t("settings.general.confirmDesktopRestartHelp"),
+              }}
+              checked={!skipDesktopRestartConfirm}
+              onCheckedChange={(checked) =>
+                setSkipDesktopRestartConfirm(!checked)
               }
             />
             {/* Linux（AppIndicator）只能出原生菜单，没得选 */}

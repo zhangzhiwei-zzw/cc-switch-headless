@@ -18,6 +18,8 @@ use crate::services::skill::{SkillService, SkillStorageLocation, SkillUninstallR
 
 pub const HANDLERS: &[(&str, Handler)] = &[
     ("get_installed_skills", get_installed_skills),
+    ("get_missing_skills", get_missing_skills),
+    ("remove_missing_skills", remove_missing_skills),
     ("refresh_local_skill_metadata", refresh_local_skill_metadata),
     ("get_skill_backups", get_skill_backups),
     ("delete_skill_backup", delete_skill_backup),
@@ -64,6 +66,26 @@ fn get_installed_skills(context: Arc<Context>, _args: Value) -> HandlerFuture {
             SkillService::get_all_installed(&state.db).map_err(|error| error.to_string())
         })
         .await
+    })
+}
+
+fn get_missing_skills(context: Arc<Context>, _args: Value) -> HandlerFuture {
+    Box::pin(async move {
+        let state = context.require_state()?;
+        deferred(move || SkillService::list_missing(&state.db).map_err(|e| e.to_string())).await
+    })
+}
+
+fn remove_missing_skills(context: Arc<Context>, args: Value) -> HandlerFuture {
+    Box::pin(async move {
+        #[derive(serde::Deserialize)]
+        struct Args {
+            ids: Vec<String>,
+        }
+        let Args { ids } = parse(args)?;
+        let state = context.require_state()?;
+        deferred(move || SkillService::remove_missing(&state.db, &ids).map_err(|e| e.to_string()))
+            .await
     })
 }
 
@@ -333,14 +355,9 @@ fn search_skills_sh(_context: Arc<Context>, args: Value) -> HandlerFuture {
         struct Args {
             query: String,
             limit: usize,
-            offset: usize,
         }
-        let Args {
-            query,
-            limit,
-            offset,
-        } = parse(args)?;
-        SkillService::search_skills_sh(&query, limit, offset)
+        let Args { query, limit } = parse(args)?;
+        SkillService::search_skills_sh(&query, limit)
             .await
             .map_err(|error| error.to_string())
             .and_then(serializable)

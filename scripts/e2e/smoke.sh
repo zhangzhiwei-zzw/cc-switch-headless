@@ -38,7 +38,7 @@ echo "== 供应商"
 check "首次启动导入了 live 配置" "default" \
   "$(call '{"cmd":"get_current_provider","args":{"app":"claude"}}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"])')"
 check "add_provider" "True" \
-  "$(call '{"cmd":"add_provider","args":{"app":"claude","provider":{"id":"e2e-smoke","name":"E2E Smoke","settingsConfig":{"env":{"ANTHROPIC_BASE_URL":"https://smoke.example.com","ANTHROPIC_API_KEY":"sk-smoke"}},"category":"custom"}}}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"])')"
+  "$(call '{"cmd":"add_provider","args":{"app":"claude","provider":{"id":"e2e-smoke","name":"E2E Smoke","settingsConfig":{"env":{"ANTHROPIC_BASE_URL":"https://smoke.example.com","ANTHROPIC_API_KEY":"sk-smoke"}},"category":"custom"}}}' | python3 -c 'import json,sys;print(isinstance(json.load(sys.stdin)["data"]["clientConfigChanged"], bool))')"
 check "switch_provider" "e2e-smoke" \
   "$(call '{"cmd":"switch_provider","args":{"app":"claude","id":"e2e-smoke"}}' >/dev/null; call '{"cmd":"get_current_provider","args":{"app":"claude"}}' | python3 -c 'import json,sys;print(json.load(sys.stdin)["data"])')"
 

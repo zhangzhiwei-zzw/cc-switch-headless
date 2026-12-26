@@ -11,7 +11,7 @@
 | `pageSessions` | 可用 | 10 |
 | `pageImportExport` | 可用 | 5 |
 | `pageMcp` | 可用 | 17 |
-| `pageSkills` | 可用 | 32 |
+| `pageSkills` | 可用 | 34 |
 | `pagePrompts` | 可用 | 13 |
 | `pageUsage` | 可用 | 27 |
 | `sessionStream` | 可用 | 1 |

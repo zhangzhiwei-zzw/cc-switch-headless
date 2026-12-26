@@ -1,9 +1,7 @@
 //! Codex (OpenAI) Provider Adapter
 //!
-//! 仅透传模式，支持直连 OpenAI API
-//!
-//! ## 客户端检测
-//! 支持检测官方 Codex 客户端 (codex_vscode, codex_cli_rs)
+//! 支持 Responses API 透传、协议转换（OpenAI Chat Completions、Anthropic Messages、
+//! Gemini Native）以及 OAuth 适配器。
 
 use super::{AuthInfo, AuthStrategy, ProviderAdapter};
 use crate::codex_config::{
@@ -741,7 +739,9 @@ const CODEX_OPENAI_ONLY_ENCRYPTED_CONTENT_ITEM_TYPES: &[&str] = &[
 ///
 /// - `include` 里的 `output.encrypted_content`（`output_token_replay` 只对 OpenAI 开）；
 /// - `stream_options.reasoning_summary_delivery`（同上，`stream_options` 只有这一个字段）；
-/// - `input` 里的 `configuration_update` 条目（推理档位更新只对 OpenAI 开，否则整条滤掉）；
+/// - `input` 里的 `configuration_update` 条目（推理档位更新只对 OpenAI 开，否则整条滤掉；
+///   删之前会先把最后一条有效 `reasoning.effort` 同步到顶层 `reasoning.effort`，避免中途切换
+///   档位丢失，#11005）；
 /// - 每个条目的 `internal_chat_message_metadata_passthrough`；
 /// - 推理、压缩以外条目的 `encrypted_content`，以及 `function_call` 的 `encrypted_function_args`。
 ///
@@ -777,7 +777,22 @@ pub fn strip_codex_openai_only_request_fields(body: &mut JsonValue) -> bool {
 
     changed |= obj.remove("access_programs").is_some();
 
+    let mut synced_effort: Option<String> = None;
     if let Some(input) = obj.get_mut("input").and_then(JsonValue::as_array_mut) {
+        // 删除前逆序找最后一条带非空 reasoning.effort 的 configuration_update，
+        // 同步到顶层 reasoning.effort（#11005）。
+        synced_effort = input.iter().rev().find_map(|item| {
+            (item.get("type").and_then(JsonValue::as_str) == Some("configuration_update"))
+                .then(|| {
+                    item.get("reasoning")
+                        .and_then(|r| r.get("effort"))
+                        .and_then(JsonValue::as_str)
+                        .filter(|effort| !effort.is_empty())
+                        .map(str::to_owned)
+                })
+                .flatten()
+        });
+
         let before = input.len();
         input.retain(|item| {
             item.get("type").and_then(JsonValue::as_str) != Some("configuration_update")
@@ -801,6 +816,20 @@ pub fn strip_codex_openai_only_request_fields(body: &mut JsonValue) -> bool {
             if is_function_call {
                 changed |= item.remove("encrypted_function_args").is_some();
             }
+        }
+    }
+
+    if let Some(effort) = synced_effort {
+        if let Some(reasoning) = obj.get_mut("reasoning").and_then(JsonValue::as_object_mut) {
+            if reasoning.get("effort").and_then(JsonValue::as_str) != Some(effort.as_str()) {
+                reasoning.insert("effort".to_string(), JsonValue::String(effort));
+                changed = true;
+            }
+        } else {
+            let mut reasoning = serde_json::Map::new();
+            reasoning.insert("effort".to_string(), JsonValue::String(effort));
+            obj.insert("reasoning".to_string(), JsonValue::Object(reasoning));
+            changed = true;
         }
     }
 
@@ -940,7 +969,8 @@ pub(crate) fn infer_chat_reasoning_config(
 
     // StepFun：官方 reasoning 指南与两站模型页（2026-08-15 盘点）——
     // step-3.5-flash-2603 支持 low/high 两档；step-3.7-flash 支持
-    // low/medium/high 三档（官方默认 medium）；其余 step 模型（含无后缀
+    // low/medium/high 三档（官方默认 medium）；step-5 支持 low..max 五档
+    // （2026-12-18，step-5-preview 的 xhigh/max 由服务端折成 high）；其余 step 模型（含无后缀
     // step-3.5-flash）不暴露 effort。2603 沿用 low_high 收敛映射；
     // 3.7-flash 必须 passthrough——套 low_high 会把 medium 塌成 high，
     // 造出 wire 上无差异的假档位。全系无思考开关（thinking_param 恒 none）。
@@ -948,7 +978,11 @@ pub(crate) fn infer_chat_reasoning_config(
     if haystack.contains("stepfun") || haystack.contains("step-3.5-flash-2603") {
         return Some(CodexChatReasoningConfig {
             supports_thinking: Some(true),
-            supports_effort: Some(model.contains("2603") || model.contains("step-3.7-flash")),
+            supports_effort: Some(
+                model.contains("2603")
+                    || model.contains("step-3.7-flash")
+                    || model.contains("step-5"),
+            ),
             thinking_param: Some("none".to_string()),
             effort_param: Some("reasoning_effort".to_string()),
             effort_value_mode: Some(
